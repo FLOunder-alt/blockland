@@ -2,7 +2,7 @@
 
 Your game, plus one shared world for up to 4 players. It runs on Cloudflare's free plan.
 
-## Put it online
+## Put it online 
 
 This copy is set up for the D1 database `c4721dc9-110b-4847-a5fe-0299efeaf91a` and a Worker called `blockland`.
 
