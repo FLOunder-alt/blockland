@@ -12,7 +12,7 @@ const PART = 1000000;           // snapshot chunk size (one stored value must st
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
-    if (path === '/ws' || path === '/status') return env.WORLD.get(env.WORLD.idFromName('global')).fetch(req);
+    if (path === '/ws' || path === '/status') return env.WORLD.get(env.WORLD.idFromName('global2')).fetch(req);
     return env.ASSETS.fetch(req);
   }
 };
