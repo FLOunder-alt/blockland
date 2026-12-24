@@ -11,7 +11,7 @@ const NET_HZ = 12;              // messages per second while others are online (
 const VOID_NEAR = 20;           // a player within this many blocks of the Void's edge is "near" it
 const TUNICS = [null, ['#3a62c0', '#e8b838'], ['#8a4ab0', '#48b8a0'], ['#c06a2a', '#3a7ad0']];      // [tunic, scarf] per player slot
 const ME = p;                   // the real player object of this browser
-const CREATIVE_NAME = 'Flounder-alt';      // the only account that can use Creative on the server (Ctrl+Shift+C)
+const CREATIVE_NAME = 'Flounder-alt';      // the only account that can use Creative on the server (Shift+Alt+R)
 
 var NET = {
   on: false, host: false, ready: false, ws: null, id: null, slot: 0, peers: new Map(),
@@ -580,7 +580,7 @@ document.addEventListener('visibilitychange', () => { if (NET.on) { flushNet(tru
 
 /* ---------- Creative for one account ---------- */
 function netCreativeKey(e) {      // true if this key press was the Creative shortcut and was used
-  if (!(e.ctrlKey && e.shiftKey && e.code === 'KeyC')) return false;
+  if (!(e.shiftKey && e.altKey && !e.ctrlKey && e.code === 'KeyR')) return false;
   if (!NET.on || !NET.ready || NET.name !== CREATIVE_NAME) return false;      // everyone else: the browser does its usual thing
   e.preventDefault();
   if (e.repeat || G.state !== 'play') return true;
