@@ -1046,8 +1046,6 @@ makeTextures = function () { texturesBeforeTraps(); makeTrapdoorArt(); };
 const iconsBeforeTraps = drawItemIcon;
 drawItemIcon = function (g, k, it) {
   if (it.trapdoor) { g.imageSmoothingEnabled = false; g.drawImage(TRAPTEX[it.trapdoor].face, 0, 0, 32, 32); } else iconsBeforeTraps(g, k, it);
-};5, at: 5000, fear: 150 },
-  { size: 40, hp: 10000, r: 11, dmg: 80, every: .2, bite: 10, speed: 7, fear: 200 }];      // Phase 5: only an OmniTNT leads here; 50 blocks a second
 
 MOBDEF.void = { w: 2, h: 2, hp: 2000, c: '#3a0a5a', drop: [] };
 BOSS.void = { name: 'The Void', col: '#8a2be2', bar: .6 };
