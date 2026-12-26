@@ -1196,9 +1196,9 @@ function spawnFishNear() {      // any water deep and wide enough, including cav
   for (let i = mobs.length - 1; i >= 0; i--) {
     const o = mobs[i]; if (o.type !== 'fish') continue;
     const d = Math.abs(o.x - p.x);
-    if (nearestDist(o.x) > 150 && !o.tracked) mobs.splice(i, 1); else if (d < 35 && Math.abs(o.y - p.y) < 22) n++;
+    if (nearestDist(o.x) > 90 && !o.tracked) mobs.splice(i, 1); else if (d < 60 && Math.abs(o.y - p.y) < 22) n++;
   }
-  if (n >= 8) return;
+  if (n >= FISH_MAX) return;
   for (let i = 0; i < 80; i++) {
     const x = Math.floor(p.x + (rand() * 2 - 1) * 32), y = Math.floor(p.y + (rand() * 2 - 1) * 20);
     if (x < 2 || x > W - 3 || y < 1 || y > H - 2 || Math.hypot(x - p.x, y - p.y) < 8) continue;
@@ -1207,7 +1207,7 @@ function spawnFishNear() {      // any water deep and wide enough, including cav
   }
 }
 function updateFish(dt) {      // bosses no longer arrive on their own: they are only summoned with their calls (see useCall)
-  G.huntT -= dt; if (G.huntT > 0) return; G.huntT = 3;
+  G.huntT -= dt; if (G.huntT > 0) return; G.huntT = 8;
   eachPlayer(spawnFishNear);
 }
 /* ---------- Hellfire Imp boss ---------- */
