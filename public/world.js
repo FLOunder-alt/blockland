@@ -12,8 +12,8 @@ let ctx = canvas.getContext('2d', { alpha: false });      // let: sprite caching
 let cw = 800, ch = 600, T = 36, dpr = 1;
 const G = { state: 'menu', paused: true, time: DAY_LEN * 0.03, seed: 1, invOpen: false, lightDirty: true, uiDirty: true,
   near: { table: false, furnace: false }, spawnT: 2, pigT: 3, saveT: 0, stationT: 0, infoT: 0, menuMode: 'start', msgT: 0, fps: 60,
-  fw: 0, fl: 0, plantT: 0, bedSpawn: null, fade: 0, lay: 2,
-  fishKills: 0, sharkDue: 0, gatorDue: 0, snowT: 0, yetiDue: 0, swampT: 0, oceanT: 0, ashT: 0, impDue: 0, desertT: 0, vultDue: 0, huntFrom: null, huntT: 0, creative: false };   // lay = biome layout version (1 = original seven strips, 2 = adds the swamp)
+  ext: 0, fw: 0, fl: 0, plantT: 0, bedSpawn: null, fade: 0, lay: 2,
+  fishKills: 0, sharkDue: 0, gatorDue: 0, snowT: 0, yetiDue: 0, swampT: 0, oceanT: 0, ashT: 0, impDue: 0, desertT: 0, vultDue: 0, huntFrom: null, huntT: 0, creative: false };   // lay = biome layout version (1 = original seven strips, 2 = adds the swamp, 3 = ocean, 4 = repeating)
 const BR = {      // dm0 = night sky light, gam = shadow curve, min = darkest level, tint = shadow colour, lift = raise all shadows smoothly
   dark: { name: 'Dark', dm0: .08, gam: 1.7, min: .01, tint: [1, 2, 8], sky: [2, 3, 10, 7, 10, 24] },
   normal: { name: 'Normal', dm0: .2, gam: 1.35, min: .045, tint: [8, 12, 30], sky: [6, 8, 24, 18, 24, 50] },
@@ -179,24 +179,52 @@ function growMushroom(x, gy, red) {
 const BIOME_LAYOUTS = {
   1: ['snow', 'mushroom', 'desert', 'forest', 'jungle', 'ash', 'snow'],
   2: ['snow', 'mushroom', 'desert', 'forest', 'swamp', 'jungle', 'ash', 'snow'],
-  3: ['snow', 'mushroom', 'desert', 'ocean', 'forest', 'swamp', 'jungle', 'ash', 'snow'] };
+  3: ['snow', 'mushroom', 'desert', 'ocean', 'forest', 'swamp', 'jungle', 'ash', 'snow'] };      // 4 = repeating, see CYCLE below
 const SURF = { forest: B.GRASS, snow: B.SNOW_GRASS, desert: B.SAND, jungle: B.JUNGLE_GRASS, mushroom: B.MYCELIUM, ash: B.BASALT, swamp: B.SWAMP_GRASS, ocean: B.SAND };
+// Layout 4 (new worlds): the biomes repeat five times across the world, with snow at both ends.
+// A widened older world (G.ext = its old width) keeps its own strips up to there, then the same biomes repeat after them.
+const CYCLE = ['snow', 'mushroom', 'desert', 'ocean', 'forest', 'swamp', 'jungle', 'ash'], REPEATS = 5, NEW_STRIP = 640;
+function stripIndex(x) {
+  if (G.ext) {
+    const L = BIOME_LAYOUTS[G.lay] || BIOME_LAYOUTS[2];
+    return x < G.ext ? Math.max(0, Math.floor(x / (G.ext / L.length))) : L.length + Math.floor((Math.min(x, W - 1) - G.ext) / NEW_STRIP);
+  }
+  const n = G.lay >= 4 ? CYCLE.length * REPEATS + 1 : (BIOME_LAYOUTS[G.lay] || BIOME_LAYOUTS[2]).length;
+  return clamp(Math.floor(x / (W / n)), 0, n - 1);
+}
+function strip(k) {      // { name, a, b } of the k-th biome strip
+  const L = BIOME_LAYOUTS[G.lay] || BIOME_LAYOUTS[2];
+  if (G.ext) {
+    if (k < L.length) { const w = G.ext / L.length; return { name: L[k], a: k * w, b: (k + 1) * w }; }
+    const j = k - L.length, a = G.ext + j * NEW_STRIP;      // the old world ends in snow, so carry on from the mushrooms
+    return { name: CYCLE[(j + 1) % CYCLE.length], a, b: Math.min(W, a + NEW_STRIP) };
+  }
+  if (G.lay >= 4) { const w = W / (CYCLE.length * REPEATS + 1); return { name: CYCLE[k % CYCLE.length], a: k * w, b: (k + 1) * w }; }
+  const w = W / L.length; return { name: L[k], a: k * w, b: (k + 1) * w };
+}
 function biomeAt(x) {
-  const L = BIOME_LAYOUTS[G.lay] || BIOME_LAYOUTS[2], n = L.length;
-  return L[clamp(Math.floor((x + (vnoise1(x / 9, G.seed + 91) - .5) * 14) / (W / n)), 0, n - 1)];
+  return strip(stripIndex(x + (vnoise1(x / 9, G.seed + 91) - .5) * 14)).name;
+}
+function nearStrips(x, name) {      // the strips of one biome at or beside column x
+  const k = stripIndex(x), out = [];
+  for (let i = Math.max(0, k - 1); i <= k + 1; i++) {
+    const s = strip(i); if (s.name === name && s.a < W) out.push(s);
+  }
+  return out;
 }
 // 0..1: how strongly the swamp pulls the terrain down to sea level at column x (fades in and out over its edges)
 function swampW(x) {
-  const L = BIOME_LAYOUTS[G.lay] || BIOME_LAYOUTS[2], i = L.indexOf('swamp'); if (i < 0) return 0;
-  const a = i * W / L.length, b = (i + 1) * W / L.length, sm = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
-  return sm(a - 12, a + 22, x) * (1 - sm(b - 22, b + 12, x));
+  const sm = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
+  let w = 0;
+  for (const { a, b } of nearStrips(x, 'swamp')) w = Math.max(w, sm(a - 12, a + 22, x) * (1 - sm(b - 22, b + 12, x)));
+  return w;
 }
 
 // 0..1: how strongly the ocean pulls the sea floor down, sloping in from its beaches
 function oceanW(x) {
-  const L = BIOME_LAYOUTS[G.lay] || BIOME_LAYOUTS[2], i = L.indexOf('ocean'); if (i < 0) return 0;
-  const bw = W / L.length, k = clamp((Math.min(x - i * bw, (i + 1) * bw - x) + 12) / 90, 0, 1);
-  return k * k * (3 - 2 * k);
+  let w = 0;
+  for (const { a, b } of nearStrips(x, 'ocean')) { const k = clamp((Math.min(x - a, b - x) + 12) / 90, 0, 1); w = Math.max(w, k * k * (3 - 2 * k)); }
+  return w;
 }
 
 // Everything underground that depends on depth: caves, ores, lava lakes and cave formations. y0 lets an older, shallower world be extended downwards (see loadGame).
@@ -255,15 +283,16 @@ function genUnderground(wd, sy, sd, rnd, y0) {
     }
   }
 }
-// an older save is only 128 rows deep. Give it the new depths: solid rock (with caves, ores and lava) from row 125 down, and bedrock at the very bottom.
-function extendWorld(old, oldH, sy, sd) {
-  const wd = new Uint8Array(W * H); wd.set(old); const rnd = mulberry32(sd ^ 0x5eed1);
-  const y0 = oldH - 3;
-  for (let x = 0; x < W; x++) for (let y = y0; y < H; y++) {
-    wd[y * W + x] = y === H - 1 || (y === H - 2 && rnd() < .6) || (y === H - 3 && rnd() < .25) ? B.BEDROCK : layerAt(x, y, sd);
-  }
-  genUnderground(wd, sy, sd, rnd, y0);
-  return wd;
+// Older saves are narrower (and the oldest only 128 rows deep). Their own blocks stay exactly where they were; freshly generated
+// land fills the rest. Returns the old area placed in a full-size world, plus finish() which adds the new land afterwards
+// (so the old-save upgrades in loadGame only ever touch the old area).
+function growWorld(old, ow, oh, oldSurf, sd, lay) {
+  genWorld(sd, ow < W ? ow : 0, lay);
+  const gen = world, sy = surfY.slice(), wd = new Uint8Array(W * H);
+  sy.set(oldSurf.subarray(0, ow));
+  const keep = oh < H ? oh - 3 : H;       // a shallow world gets new rock from just above its old bedrock down
+  for (let y = 0; y < H; y++) wd.set(y < keep ? old.subarray(y * ow, (y + 1) * ow) : gen.subarray(y * W, y * W + ow), y * W);
+  return { wd, sy, finish() { for (let y = 0; y < H; y++) wd.set(gen.subarray(y * W + ow, (y + 1) * W), y * W + ow); } };
 }
 function growCoral(wd, sy, sd) {      // reef mounds on the sea floor; only ever replaces water
   const r = mulberry32(sd ^ 0xc0a1);
@@ -311,8 +340,8 @@ function growMagma(wd, sy, sd) {      // ash biome: a thicker basalt layer with 
 function basaltOres(wd, sy) {      // ores inside the ash basalt layer take the basalt look
   for (let x = 0; x < W; x++) if (biomeAt(x) === 'ash') for (let y = sy[x]; y < sy[x] + 18; y++) { const v = BASALTORE[wd[y * W + x]]; if (v) wd[y * W + x] = v; }
 }
-function genWorld(sd) {
-  G.seed = sd; G.lay = 3;
+function genWorld(sd, ext = 0, oldLay = 4) {      // ext, oldLay: only when widening an older world
+  G.seed = sd; G.ext = ext; G.lay = ext ? oldLay : 4;
   const rnd = mulberry32(sd);
   const wd = new Uint8Array(W * H), sy = new Uint8Array(W);
   for (let x = 0; x < W; x++) {
@@ -343,7 +372,7 @@ function genWorld(sd) {
   basaltOres(wd, sy);
   // trees
   const get = (a, b) => wd[b * W + a], put = (a, b, id) => { wd[b * W + a] = id; };
-  let x = 5;
+  let x = ext ? ext + 3 : 5;
   while (x < W - 5) {
     const s = sy[x], t = wd[s * W + x], q = rnd(); let gap = 1;
     if (t === B.GRASS && q < .5) { makeTree(x, s, 4 + (rnd() * 3 | 0), get, put); gap = 4 + (rnd() * 5 | 0); }
@@ -623,12 +652,25 @@ function craft(r, silent) {
 /* =====================================================================
    ENTITY PHYSICS
    ===================================================================== */
+// the solid part of a tile: all of it, except for a closed trapdoor
+const solidTop = (x, y) => TRAPDOOR[getB(x, y)] && !(flv[y * W + x] & TD_TOP) ? y + 1 - TD_THICK : y;
+const solidBot = (x, y) => TRAPDOOR[getB(x, y)] && flv[y * W + x] & TD_TOP ? y + TD_THICK : y + 1;
+function solidPoint(px, py) { const x = Math.floor(px), y = Math.floor(py); return solidAt(x, y) && py >= solidTop(x, y) && py < solidBot(x, y); }
+const touches = (e, x, y) => solidAt(x, y) && e.y < solidBot(x, y) && e.y + e.h > solidTop(x, y);
+function roomAt(e, y) {      // could e stand with its top at y?
+  const f = { x: e.x, y, w: e.w, h: e.h };
+  for (let ty = Math.floor(y); ty <= Math.floor(y + e.h - 1e-4); ty++) for (let tx = Math.floor(e.x); tx <= Math.floor(e.x + e.w - 1e-4); tx++) if (touches(f, tx, ty)) return false;
+  return true;
+}
 function moveEntity(e, dt) {
+  const grounded = e.onGround;
   e.hitX = false; e.onGround = false;
   e.x += e.vx * dt;
   let x0 = Math.floor(e.x), x1 = Math.floor(e.x + e.w - 1e-4), y0 = Math.floor(e.y), y1 = Math.floor(e.y + e.h - 1e-4);
   hx: for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    if (solidAt(tx, ty)) {
+    if (touches(e, tx, ty)) {
+      const lip = solidTop(tx, ty);      // walk up onto a trapdoor lying on the floor
+      if (grounded && lip > ty && e.y + e.h - lip <= TD_THICK + .01 && roomAt(e, lip - e.h - 1e-3)) { e.y = lip - e.h - 1e-3; continue; }
       if (e.vx > 0) e.x = tx - e.w - 1e-3; else if (e.vx < 0) e.x = tx + 1 + 1e-3; else continue;
       e.vx = 0; e.hitX = true; break hx;
     }
@@ -636,8 +678,8 @@ function moveEntity(e, dt) {
   e.y += e.vy * dt;
   x0 = Math.floor(e.x); x1 = Math.floor(e.x + e.w - 1e-4); y0 = Math.floor(e.y); y1 = Math.floor(e.y + e.h - 1e-4);
   hy: for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    if (solidAt(tx, ty)) {
-      if (e.vy > 0) { e.y = ty - e.h - 1e-3; e.onGround = true; } else if (e.vy < 0) e.y = ty + 1 + 1e-3; else continue;
+    if (touches(e, tx, ty)) {
+      if (e.vy > 0) { e.y = solidTop(tx, ty) - e.h - 1e-3; e.onGround = true; } else if (e.vy < 0) e.y = solidBot(tx, ty) + 1e-3; else continue;
       e.vy = 0; break hy;
     }
   }
