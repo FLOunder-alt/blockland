@@ -9,13 +9,6 @@ const VPH = [null,
   { size: 40, hp: 10000, r: 11, dmg: 80, every: .2, bite: 10, speed: 7, fear: 200 }];      // Phase 5: only an OmniTNT leads here; 50 blocks a second
 'use strict';
 
-const VPH = [null,
-  { size: 2, hp: 2000, r: 5, dmg: 25, every: 2, bite: 1, speed: 0, fear: 50 },      // fear: blocks from its edge where Fear and the full music reach
-  { size: 5, hp: 4000, r: 7, dmg: 40, every: 1, bite: 3, speed: 3, at: 75, fear: 75 },
-  { size: 15, hp: 8000, r: 9, dmg: 60, every: 1, bite: 10, speed: 3, at: 500, fear: 100 },
-  { size: 25, hp: 16000, r: 11, dmg: 80, every: 1, bite: 10, speed: 5, at: 5000, fear: 150 },
-  { size: 40, hp: 10000, r: 11, dmg: 80, every: .2, bite: 10, speed: 7, fear: 200 }];      // Phase 5: only an OmniTNT leads here; 50 blocks a second
-
 MOBDEF.void = { w: 2, h: 2, hp: 2000, c: '#3a0a5a', drop: [] };
 BOSS.void = { name: 'The Void', col: '#8a2be2', bar: .6 };
 MOBDEF.yeti.drop = [['yeti_fur', 4, 6]];
