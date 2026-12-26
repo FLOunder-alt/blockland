@@ -16,6 +16,10 @@ This copy is set up for the D1 database `c4721dc9-110b-4847-a5fe-0299efeaf91a` a
 
 To update the game later, upload the changed files to GitHub. Accounts and the global world are kept.
 
+**Updating to the 28,800-wide world:** upload `public` and `src` together. Your own worlds and the global world are widened
+the first time they load: what you built stays where it was, and new land is added to the east. After that the previous
+version of the game can't open them, so don't roll back. Everyone needs to reload the page.
+
 ## Playing
 
 On the title screen, press **Join** next to **Global Server**.
