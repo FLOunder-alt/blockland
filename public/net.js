@@ -7,11 +7,12 @@
    `p` is swapped for a stand-in of that player, and whatever happens to the stand-in is sent to them. */
 'use strict';
 
+const PROTO = 2;                // bumped when the world's size or format changes: everyone must run the same one
 const NET_HZ = 12;              // messages per second while others are online (4 when alone)
 const VOID_NEAR = 20;           // a player within this many blocks of the Void's edge is "near" it
 const TUNICS = [null, ['#3a62c0', '#e8b838'], ['#8a4ab0', '#48b8a0'], ['#c06a2a', '#3a7ad0']];      // [tunic, scarf] per player slot
 const ME = p;                   // the real player object of this browser
-const CREATIVE_NAME = 'Flounder-alt';      // the only account that can use Creative on the server (Shift+Alt+R)
+const CREATIVE_NAME = 'Flounder-alt';      // the only account that can use Creative on the server (Ctrl+Shift+C)
 
 var NET = {
   on: false, host: false, ready: false, ws: null, id: null, slot: 0, peers: new Map(),
@@ -252,7 +253,7 @@ function mpItems(dt) {
     else e.vy = Math.min(e.vy + 22 * dt, 20);
     e.vx *= e.onGround ? Math.pow(.02, dt) : Math.pow(.6, dt);
     moveEntity(e, dt);
-    if (solidAt(Math.floor(e.x + .15), Math.floor(e.y + .15))) { e.y -= .5; e.vy = -3; }
+    if (solidPoint(e.x + .15, e.y + .15)) { e.y -= .5; e.vy = -3; }
     if (getB(Math.floor(e.x + .15), Math.floor(e.y + .15)) === B.LAVA || e.age > 600 || e.y > H + 5) { items.splice(i, 1); continue; }
     if (e.delay <= 0 && G.state === 'play' && md < .9) {
       const left = addItem(e.k, e.n);
@@ -337,7 +338,7 @@ function flushNet(force) {
   }
   const ch = chestChanges(); if (ch) m.ch = ch;
   if (m.ops || m.ch) {
-    m.n = ++NET.n;
+    m.n = ++NET.n; m.gw = W;
     const cells = (m.ops || []).map(o => o[0]);
     for (const i of cells) NET.pending.set(i, (NET.pending.get(i) || 0) + 1);
     NET.sent.set(m.n, cells);
@@ -368,7 +369,7 @@ function netPump(dt) {      // called every frame
   NET.acc += dt; NET.idle += dt; NET.metaT -= dt;
   const rate = NET.peers.size ? NET_HZ : 4;
   if (NET.acc >= 1 / rate) { NET.acc = 0; flushNet(); }
-  if (NET.host) { NET.snapT += dt; if (NET.snapT > 30) { NET.snapT = 0; sendSnapshot(); } }
+  if (NET.host) { NET.snapT += dt; if (NET.snapT > 120) { NET.snapT = 0; sendSnapshot(); } }      // the world is big: upload it rarely, changes are logged in between
 }
 
 /* ---------- receiving ---------- */
@@ -436,7 +437,7 @@ function applyWorld(w) {
 }
 function becomeHost() {      // take over running the world
   if (NET.host) return;
-  NET.host = true; NET.metaT = 0; NET.snapT = 20;
+  NET.host = true; NET.metaT = 0; NET.snapT = 110;
   if (!NET.ready || !world) return;
   for (const m of mobs) { if (m.netX !== undefined) { m.x = m.netX; m.y = m.netY; delete m.netX; delete m.netY; } m.fallFrom = m.y; }
   for (const e of items) { if (e.netX !== undefined) { e.x = e.netX; e.y = e.netY; } Object.assign(e, { onGround: false, hitX: false }); }
@@ -505,7 +506,11 @@ function startWorld(welcome, data, replay) {      // build the world on this scr
   if (data) {
     if (!loadGame(data)) { netLost('Could not load the global world'); return; }
     if (replay.meta) { G.time = replay.meta.time; voidPending = replay.meta.vd || null; }
-    for (const c of replay.log) { if (c.ops) for (const [i, id, lv] of c.ops) applyCell(i, id, lv); if (c.ch) applyChests(c.ch); }
+    for (const c of replay.log) {
+      const ow = c.gw || OLD_W, at = i => ow === W ? i : ((i / ow) | 0) * W + i % ow;      // changes made before the world was widened
+      if (c.ops) for (const [i, id, lv] of c.ops) applyCell(at(i), id, lv);
+      if (c.ch) applyChests(Object.fromEntries(Object.entries(c.ch).map(([k, v]) => [at(+k), v])));
+    }
     NET.seq = replay.seq;
     if (replay.meta && replay.meta.boats) { boats.length = 0; for (const o of replay.meta.boats) if (NET.host) boats.push({ x: o.x, y: o.y, wood: o.w || 'oak', w: BOATW, h: BOATH, vx: 0, vy: 0, face: o.f || 1, onGround: false, hitX: false, surf: null }); }
     else if (!NET.host) boats.length = 0;
@@ -541,7 +546,7 @@ function netJoin(auth) {
   let welcome = null, data = null, replay = null, refused = false;
   const ws = NET.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => ws.send(JSON.stringify(Object.assign({ t: 'hello' }, auth)));
+  ws.onopen = () => ws.send(JSON.stringify(Object.assign({ t: 'hello', v: PROTO }, auth)));
   const handle = async d => {
     if (ws !== NET.ws) return;
     if (typeof d !== 'string') { data = await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); $('#loadtext').textContent = 'Building the world...'; $('#loadfill').style.width = '70%'; await nextPaint(); return; }
@@ -552,6 +557,7 @@ function netJoin(auth) {
       netLost(m.why);
     } else if (m.t === 'welcome') {
       saveLogin(m.name, m.token);
+      if (m.v !== PROTO) { refused = true; netLost('The server has not been updated yet. Upload src/server.js too.'); return; }
       welcome = m; NET.name = m.name; NET.id = m.id; NET.slot = m.slot; ME.tunic = TUNICS[m.slot]; NET.host = m.hostId === m.id;
       $('#loadtext').textContent = m.hasWorld ? 'Downloading the world...' : NET.host ? 'Creating the world...' : 'Waiting for the world to be created...'; $('#loadfill').style.width = '45%';
       await nextPaint();
@@ -580,7 +586,7 @@ document.addEventListener('visibilitychange', () => { if (NET.on) { flushNet(tru
 
 /* ---------- Creative for one account ---------- */
 function netCreativeKey(e) {      // true if this key press was the Creative shortcut and was used
-  if (!(e.shiftKey && e.altKey && !e.ctrlKey && e.code === 'KeyR')) return false;
+  if (!(e.ctrlKey && e.shiftKey && e.code === 'KeyC')) return false;
   if (!NET.on || !NET.ready || NET.name !== CREATIVE_NAME) return false;      // everyone else: the browser does its usual thing
   e.preventDefault();
   if (e.repeat || G.state !== 'play') return true;
