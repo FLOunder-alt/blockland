@@ -120,7 +120,7 @@ function ladderSupported(x, y) {   // a ladder column stays up while any rung to
   let top = y, bot = y;
   while (top > 0 && getB(x, top - 1) === B.LADDER) top--;
   while (bot < H - 1 && getB(x, bot + 1) === B.LADDER) bot++;
-  if (SOLID[getB(x, top - 1)] || SOLID[getB(x, bot + 1)]) return true;
+  if (SOLID[getB(x, top - 1)] || SOLID[getB(x, bot + 1)] || TRAPDOOR[getB(x, top - 1)]) return true;
   for (let r = top; r <= bot; r++) if (SOLID[getB(x - 1, r)] || SOLID[getB(x + 1, r)]) return true;
   return false;
 }
@@ -174,8 +174,9 @@ function updatePlayer(dt) {
   const swim = inLava || inWater;
   p.headWater = !riding && deepWater(cx, cyH);
   p.ladderCd -= dt;
-  const ladMid = !riding && !swim && p.ladderCd <= 0 && (tileC === B.LADDER || tileH === B.LADDER);
-  const lad = ladMid || (!riding && !swim && p.ladderCd <= 0 && tileF === B.LADDER);
+  const rung = (id, y) => id === B.LADDER || (TRAPDOOR[id] === 2 && getB(cx, y + 1) === B.LADDER);
+  const ladMid = !riding && !swim && p.ladderCd <= 0 && (rung(tileC, cyC) || rung(tileH, cyH));
+  const lad = ladMid || (!riding && !swim && p.ladderCd <= 0 && rung(tileF, cyF));
 
   const ax = (K.right ? 1 : 0) - (K.left ? 1 : 0);
   let spd = 4.4; const sprint = K.sprint && p.food > 6 && ax !== 0;
@@ -343,6 +344,7 @@ function interact(dt) {
     const station = IS_TABLE[id] ? 'table' : id === B.FURNACE ? 'furnace' : id === B.CREATION_ALTAR ? 'altar' : null;
     if (station && tgt) { mouse.r = false; p.bowT = 0; openInv(null, station); return; }
     if (DOORPART[id] && tgt) { mouse.r = false; p.bowT = 0; p.placeCd = .25; p.swing = 1; toggleDoor(tx, ty); return; }
+    if (TRAPDOOR[id] && tgt) { mouse.r = false; p.bowT = 0; p.placeCd = .25; p.swing = 1; toggleTrapdoor(tx, ty); return; }
     if (BEDPART[id] && tgt) { mouse.r = false; p.bowT = 0; p.placeCd = .5; sleepInBed(tx, ty); return; }
     if (useMilk(it)) { mouse.r = false; return; }
     if (it && it.bow) return;
@@ -365,6 +367,7 @@ function interact(dt) {
     else if (it && it.bonemeal) { useBoneMeal(tx, ty, tgt); }
     else if (it && it.bed) { placeBed(it, tx, ty, tgt); }
     else if (it && it.door) { placeDoor(it, tx, ty, tgt); }
+    else if (it && it.trapdoor) { placeTrapdoor(it, tx, ty, tgt); }
     else if (it && it.boat) { placeBoat(tx, ty, tgt); }
     else if (it && it.food) {
       if (p.food < 20) {
@@ -421,7 +424,7 @@ function placeDoor(it, tx, ty, tgt) {
   if (!tgt) return;
   const o = DOORIDS[it.wood];
   for (const by of [ty, ty + 1]) {            // bottom half goes on the clicked tile, or one lower if that tile floats
-    if (by >= 1 && getB(tx, by) === 0 && getB(tx, by - 1) === 0 && SOLID[getB(tx, by + 1)] === 1) {
+    if (by >= 1 && getB(tx, by) === 0 && getB(tx, by - 1) === 0 && floorAt(tx, by + 1)) {
       const box = { x: tx, y: by - 1, w: 1, h: 2 };
       if (overlap(p, box) || mobs.some(m => overlap(m, box))) { toast('Something is in the way', 1200); p.placeCd = .4; return; }
       setB(tx, by, o.cb); setB(tx, by - 1, o.ct); consumeSel(); SFX.place(); p.placeCd = .3; p.swing = 1; return;
@@ -443,7 +446,36 @@ function toggleDoor(x, y) {
   }
   tone(info.open ? 150 : 210, .09, 'square', .05, info.open ? 100 : 150);
 }
-function bedOK(x, y) { return x > 0 && x < W - 1 && getB(x, y) === 0 && SOLID[getB(x, y + 1)] === 1; }
+function bedOK(x, y) { return x > 0 && x < W - 1 && getB(x, y) === 0 && floorAt(x, y + 1); }
+const floorAt = (x, y) => SOLID[getB(x, y)] === 1 && !TRAPDOOR[getB(x, y)];      // doors and beds don't stand on trapdoors
+
+/* ---------- trapdoors ---------- */
+function slabInUse(x, y, top) {
+  const box = { x, y: top ? y : y + 1 - TD_THICK, w: 1, h: TD_THICK };
+  return overlap(p, box) || mobs.some(m => overlap(m, box)) || boats.some(b => overlap(b, box)) || (NET.on && actors().some(a => overlap(a.ghost, box)));
+}
+function placeTrapdoor(it, tx, ty, tgt) {
+  if (!tgt || ty < 0 || ty >= H || tx < 0 || tx >= W) return;
+  const cur = getB(tx, ty); if (!(cur === 0 || FLUID[cur] || cur === SNOWL[0])) return;
+  if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const n = getB(tx + dx, ty + dy); return n !== 0 && !FLUID[n]; })) return;
+  const top = mouseWorld().y - ty < .5;      // the half of the tile you click
+  if (slabInUse(tx, ty, top)) { toast('Something is in the way', 1200); p.placeCd = .4; return; }
+  setFluid(tx, ty, TRAPIDS[it.trapdoor].shut, top ? TD_TOP : 0); consumeSel(); SFX.place(); p.placeCd = .2; p.swing = 1;
+}
+function toggleTrapdoor(x, y) {
+  const id = getB(x, y), o = TRAPIDS[BLOCKS[id].wood], bits = flv[y * W + x];
+  if (TRAPDOOR[id] === 2) {
+    if (slabInUse(x, y, bits & TD_TOP)) { toast('Something is in the way', 1200); return; }
+    setFluid(x, y, o.shut, bits);
+  } else {      // hinge on the side that has a wall; otherwise it swings away from you
+    const l = floorAt(x - 1, y), r = floorAt(x + 1, y), right = l !== r ? r : p.x + p.w / 2 < x + .5;
+    setFluid(x, y, o.open, (bits & TD_TOP) | (right ? TD_RIGHT : 0));
+    const up = getB(x, y - 1);      // whatever was resting on it comes off
+    if (PLANT[up] || DECO[up] === 2) breakBlock(x, y - 1, true);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (getB(x + dx, y + dy) === B.TORCH && !supported(x + dx, y + dy)) breakBlock(x + dx, y + dy, true);
+  }
+  tone(TRAPDOOR[id] === 2 ? 170 : 240, .08, 'square', .05, TRAPDOOR[id] === 2 ? 110 : 170);
+}
 function placeBed(it, tx, ty, tgt) {
   if (!tgt) return;
   const fx = mouseWorld().x - tx, opts = fx < .5 ? [tx, tx - 1] : [tx - 1, tx];
@@ -650,7 +682,7 @@ function updateArrows(dt) {
     for (let k = 0; k < n; k++) {
       if (!a.ball && !a.quill) a.vy += 14 * sdt; a.x += a.vx * sdt; a.y += a.vy * sdt;
       if (a.x < 0 || a.x >= W || a.y > H + 5) { dead = true; break; }
-      if (a.y >= 0 && solidAt(Math.floor(a.x), Math.floor(a.y))) {
+      if (a.y >= 0 && solidPoint(a.x, a.y)) {
         if (a.ball) { dead = true; for (let q = 0; q < 6; q++) addPart(a.x, a.y, (rand() - .5) * 5, (rand() - .5) * 5, a.ice ? '#bfeaff' : rand() < .5 ? '#ff8a1a' : '#ffd040', .4, .14); }      // fireballs burst on terrain
         else { a.stuck = true; a.life = a.quill ? 1.2 : 5; }
         break;
@@ -1462,7 +1494,7 @@ function updateItems(dt) {
     else e.vy = Math.min(e.vy + 22 * dt, 20);
     e.vx *= e.onGround ? Math.pow(.02, dt) : Math.pow(.6, dt);
     moveEntity(e, dt);
-    if (solidAt(Math.floor(e.x + .15), Math.floor(e.y + .15))) { e.y -= .5; e.vy = -3; }
+    if (solidPoint(e.x + .15, e.y + .15)) { e.y -= .5; e.vy = -3; }
     const t = getB(Math.floor(e.x + .15), Math.floor(e.y + .15));
     if (t === B.LAVA || e.age > 600 || e.y > H + 5) { items.splice(i, 1); continue; }
     if (e.delay <= 0 && G.state === 'play' && d < .9) {
