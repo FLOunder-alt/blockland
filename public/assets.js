@@ -11,11 +11,12 @@
 // The world is 220 rows deep. Stone above y 90, deepslate from y 90, abyssal stone from y 142 down to the bedrock (the boundaries wobble a little per column).
 // The surface is around y 42, so abyssal stone starts at a depth of about 100 and runs to about 175. Lava lakes fill the caves from y 196.
 const DEEP_Y = 90, ABYSS_Y = 142, LAVA_Y = 196, MYTHRIL_N = 18, VOIDITE_N = 9;     // MYTHRIL_N / VOIDITE_N: veins per 1152 columns
-const WORLD_SCALE = 5, W = 1152 * WORLD_SCALE, H = 220, SEA = 46;   // 5x the original 1152-wide world (height is unchanged)
+const WORLD_SCALE = 25, W = 1152 * WORLD_SCALE, H = 220, SEA = 46;   // 28800 wide: 5x the previous world (height is unchanged)
+const OLD_W = 5760;            // width of worlds saved before that. They are widened when loaded (see loadGame)
 const DAY_LEN = 480;          // seconds for a full day/night cycle
 const STEP = 1 / 60;
 const REACH = 5.5;
-const SAVE_KEY = 'blockland_save_v4';            // v4 = 5x wider world; v3 saves are a different size and cannot be loaded
+const SAVE_KEY = 'blockland_save_v4';            // v3 saves are a different size and cannot be loaded
 const OLD_SAVE_KEY = 'blockland_save_v4';
 
 const $ = s => document.querySelector(s);
@@ -294,6 +295,9 @@ for (const [k] of DOORWOODS) {
   DOORPART[o.cb] = 1; DOORPART[o.ct] = 2; DOORINFO[o.cb] = { k, part: 1, open: false }; DOORINFO[o.ct] = { k, part: 2, open: false };
   for (const s of ['L', 'R']) { DOORPART[o.ob[s]] = 1; DOORPART[o.ot[s]] = 2; DOORINFO[o.ob[s]] = { k, part: 1, open: true, side: s }; DOORINFO[o.ot[s]] = { k, part: 2, open: true, side: s }; }
 }
+
+const TRAPDOOR = new Uint8Array(256), TRAPIDS = {};   // TRAPDOOR: 1 = closed, 2 = open
+const TD_TOP = 1, TD_RIGHT = 2, TD_THICK = 3 / 16;      // a trapdoor's flv byte: which half it sits in, which side it hinges on
 
 const ITEMS = {};
 BLOCKS.forEach((b, id) => { if (id && !b.noItem) ITEMS[b.key] = { name: b.name, block: id }; });
