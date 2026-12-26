@@ -1018,7 +1018,7 @@ function render() {
       if (id === 0) { if (under) ctx.drawImage(TEX_BACK, sx, sy, T, T); continue; }
       const grey = id === B.WATER && biomeAt(tx) === 'mushroom';
       if (id === B.WATER && !under && ty > SEA) { ctx.fillStyle = grey ? '#44474d' : '#123a70'; ctx.fillRect(sx, sy, T, T); }   // deep water hides the hills
-      if (!OPQ[id] && under) ctx.drawImage(TEX_BACK, sx, sy, T, T);
+      if ((!OPQ[id] || TRAPDOOR[id]) && under) ctx.drawImage(TEX_BACK, sx, sy, T, T);
       if (WET[id]) { if (ty > SEA) { ctx.fillStyle = '#123a70'; ctx.fillRect(sx, sy, T, T); } ctx.drawImage(TEX[B.WATER], sx, sy, T, T); }
       if (FLUID[id]) {
         const lv = flv[idx], upid = ty > 0 ? world[idx - W] : 0;
@@ -1029,7 +1029,7 @@ function render() {
         if (id === B.WATER && upid === 0) { ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(sx, sy + T - dh, T, 2); }
         continue;
       }
-      ctx.drawImage(IS_CHEST[id] ? chestTex(tx, ty, id) : TEX[id], sx, sy, T, T);
+      ctx.drawImage(TRAPDOOR[id] ? trapTex(idx, id) : IS_CHEST[id] ? chestTex(tx, ty, id) : TEX[id], sx, sy, T, T);
     }
   }
   // crack overlay
@@ -1234,7 +1234,7 @@ function catOf(r) {
   if (it.scythe || it.tool === 'sword' || it.bow || k === 'arrow' || k === 'tnt') return 'weapons';
   if (it.tool || it.bucket || it.boat || k === 'lighter' || it.bonemeal) return 'tools';
   if (it.food || it.heal || it.potion) return 'food';
-  if (it.bed || it.door || DECOR.has(k) || IS_CHEST[it.block] || /wool$/.test(k) || (it.block !== undefined && IS_TABLE[it.block])) return 'decor';
+  if (it.bed || it.door || it.trapdoor || DECOR.has(k) || IS_CHEST[it.block] || /wool$/.test(k) || (it.block !== undefined && IS_TABLE[it.block])) return 'decor';
   if (/_(ingot|block)$/.test(k) || GEMS.has(k)) return 'metals';
   if (it.block !== undefined) return 'build';
   return 'misc';
@@ -1246,7 +1246,7 @@ function recipeOrder(r, i) {          // keeps tools grouped by type then tier, 
   else if (it.bow) a = 1; else if (r.out === 'arrow') a = 2; else if (r.out === 'tnt') a = 3;
   else if (it.tool) { a = TOOLORD[it.tool] === undefined ? 4 : TOOLORD[it.tool]; b = it.tier; }
   else if (it.bucket || it.boat || r.out === 'lighter' || it.bonemeal) a = 8;
-  else if (r.cat === 'decor') a = it.block !== undefined && IS_TABLE[it.block] ? 0 : r.out === 'furnace' ? 1 : r.out === 'chest' ? 2 : it.door ? 3 : r.out === 'ladder' ? 3.5 : it.bed ? 4 : /wool$/.test(r.out) ? 7 : 5;
+  else if (r.cat === 'decor') a = it.block !== undefined && IS_TABLE[it.block] ? 0 : r.out === 'furnace' ? 1 : r.out === 'chest' ? 2 : it.door ? 3 : it.trapdoor ? 3.2 : r.out === 'ladder' ? 3.5 : it.bed ? 4 : /wool$/.test(r.out) ? 7 : 5;
   else if (r.cat === 'metals') a = /_block$/.test(r.out) ? 1 : /_ingot$/.test(r.out) ? 0 : 2;
   return a * 10000 + b * 200 + i;
 }
@@ -1436,8 +1436,12 @@ function toast(msg, ms) {
 function toB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
 function fromB64(str) { const s = atob(str), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
 function rleEnc(arr) {
-  const out = new Uint8Array(arr.length * 2); let i = 0, o = 0;
-  while (i < arr.length) { const v = arr[i]; let c = 1; while (i + c < arr.length && arr[i + c] === v && c < 255) c++; out[o++] = v; out[o++] = c; i += c; }
+  const n = arr.length, out = new Uint8Array(n * 2), quad = new Uint32Array(arr.buffer, arr.byteOffset, n >> 2); let i = 0, o = 0;
+  while (i < n) {
+    const v = arr[i], four = (v * 0x01010101) >>> 0; let c = 1;
+    while (i + c < n && c < 255) { const j = i + c; if (!(j & 3) && c <= 251 && quad[j >> 2] === four) c += 4; else if (arr[j] === v) c++; else break; }      // long runs four at a time
+    out[o++] = v; out[o++] = c; i += c;
+  }
   return toB64(out.subarray(0, o));
 }
 function rleDec(str, len) {
@@ -1446,7 +1450,7 @@ function rleDec(str, len) {
   return o === len ? w : null;
 }
 function worldData() {
-    return { cp: compassSave(), vd: voidSave(), vg: vgSave(), v: 2, coral: 1, deco: 1, deco2: 1, scorch: 1, magma: 1, bore: 1, h: H, seed: G.seed, time: G.time, sel: p.sel, spawn: spawnPt,
+    return { cp: compassSave(), vd: voidSave(), vg: vgSave(), v: 2, coral: 1, deco: 1, deco2: 1, scorch: 1, magma: 1, bore: 1, h: H, ww: W, ext: G.ext, seed: G.seed, time: G.time, sel: p.sel, spawn: spawnPt,
       p: { x: p.x, y: p.y, hp: p.hp, food: p.food, sat: p.sat, fx: p.fx }, bed: G.bedSpawn,
       inv: inv, armor: armor, chests: Array.from(chests.entries()), surf: Array.from(surfY), world: rleEnc(world), fl: rleEnc(flv),
       lay: G.lay, cr: G.creative, uc: G.usedCreative, hunt: [G.fishKills, G.sharkDue], wait: [G.swampT, G.oceanT, G.gatorDue, G.ashT, G.impDue, G.desertT, G.vultDue, G.snowT, G.yetiDue], boats: boats.map(b => ({ x: b.x, y: b.y, f: b.face, r: p.boat === b ? 1 : 0, w: b.wood })) };
@@ -1465,26 +1469,28 @@ function loadGame(raw) {
   try {
     if (!raw) return false;
     const d = JSON.parse(raw); if (!d || (d.v !== 1 && d.v !== 2)) return false;
-    const oh = d.h || 128;                  // worlds saved before the world was made deeper are only 128 rows tall
-    let w = rleDec(d.world, W * oh); if (!w || oh > H) return false;
-    surfY = Uint8Array.from(d.surf);
-    if (oh < H) w = extendWorld(w, oh, surfY, d.seed);
-    world = w.map(id => BLOCKS[id] ? id : 0); G.seed = d.seed; G.time = d.time; spawnPt = d.spawn;
+    const oh = d.h || 128, ow = d.ww || OLD_W;      // older worlds are narrower, and the oldest are shallower too
+    let w = rleDec(d.world, ow * oh); if (!w || oh > H || ow > W) return false;
+    let grown = null, sy = Uint8Array.from(d.surf);
+    if (oh < H || ow < W) { grown = growWorld(w, ow, oh, sy, d.seed, d.lay || 1); w = grown.wd; sy = grown.sy; }
+    surfY = sy; world = w.map(id => BLOCKS[id] ? id : 0); G.seed = d.seed; G.time = d.time; spawnPt = d.spawn;
     [G.fishKills, G.sharkDue] = d.hunt || [0, 0]; [G.swampT, G.oceanT, G.gatorDue, G.ashT = 0, G.impDue = 0, G.desertT = 0, G.vultDue = 0, G.snowT = 0, G.yetiDue = 0] = d.wait || [0, 0, 0, 0, 0]; G.huntFrom = null;
-    G.lay = d.lay || 1; G.creative = !!d.cr; G.usedCreative = !!(d.uc || d.cr); p.flying = false;                     // worlds saved before the swamp keep their original biome strips
+    G.lay = d.lay || 1; G.ext = ow < W ? ow : d.ext || 0; G.creative = !!d.cr; G.usedCreative = !!(d.uc || d.cr); p.flying = false;                     // older worlds keep their own biome strips
     if (!d.coral) growCoral(world, surfY, d.seed);
     if (!d.scorch) growScorchedTrees(world, surfY, d.seed);
     if (!d.magma) growMagma(world, surfY, d.seed);
     if (!d.bore) basaltOres(world, surfY);
     if (!d.deco) decorate();
     if (!d.deco2) decorate2();
+    if (grown) { w = world; grown.wd.set(w); grown.finish(); world = grown.wd; }
     initFluids();
-    vgLoad(d.vg);
-    if (d.fl) { const f = rleDec(d.fl, W * oh); if (f) { flv.set(f); for (let i = 0; i < W * H; i++) if (FLUID[world[i]] && !flv[i]) flv[i] = 8; } }
+    const at = i => ow === W ? i : ((i / ow) | 0) * W + i % ow;      // a cell number from the save, in today's width
+    vgLoad((d.vg || []).map(([i, t]) => [at(+i), t]));
+    if (d.fl) { const f = rleDec(d.fl, ow * oh); if (f) { for (let y = 0; y < oh; y++) flv.set(f.subarray(y * ow, (y + 1) * ow), y * W); for (let i = 0; i < W * H; i++) if (FLUID[world[i]] && !flv[i]) flv[i] = 8; } }
     for (let i = 0; i < 36; i++) inv[i] = d.inv[i] && ITEMS[d.inv[i].k] ? d.inv[i] : null;
     for (let i = 0; i < 4; i++) armor[i] = d.armor && d.armor[i] && ITEMS[d.armor[i].k] ? d.armor[i] : null;
     chests.clear();
-    for (const [k, c] of d.chests || []) if (Array.isArray(c) && c.length === 27) chests.set(k, c.map(x => x && ITEMS[x.k] ? x : null));
+    for (const [k, c] of d.chests || []) if (Array.isArray(c) && c.length === 27) chests.set(at(+k), c.map(x => x && ITEMS[x.k] ? x : null));
     p.x = d.p.x; p.y = d.p.y; p.hp = d.p.hp; p.food = d.p.food; p.sat = d.p.sat; p.sel = d.sel | 0;
     p.vx = p.vy = 0; p.air = 10; p.fallFrom = p.y; p.bowT = 0; G.bedSpawn = d.bed || null;
     clearEffects(); for (const id in EFFECTS) { const t = d.p.fx && +d.p.fx[id]; if (t > 0) p.fx[id] = Math.min(t, EFFECTS[id].dur); }
