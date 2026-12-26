@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Accounts } from './accounts.js';
 
 const MAX_PLAYERS = 4;
+const PROTO = 2;                // must match public/net.js
 const FLUSH_MS = 4000;          // changes are written to storage at most this often (keeps within the free row limit)
 const HOST_TIMEOUT = 5000;      // a silent host is replaced after this long
 const PART = 1000000;           // snapshot chunk size (one stored value must stay under 2 MB)
@@ -12,7 +13,7 @@ const PART = 1000000;           // snapshot chunk size (one stored value must st
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
-    if (path === '/ws' || path === '/status') return env.WORLD.get(env.WORLD.idFromName('global2')).fetch(req);
+    if (path === '/ws' || path === '/status') return env.WORLD.get(env.WORLD.idFromName('global')).fetch(req);
     return env.ASSETS.fetch(req);
   }
 };
@@ -96,6 +97,7 @@ export class World extends DurableObject {
       this.send(ws, { t: 'refused', why, code, name: who.name, token: who.token }); ws.close(4001, why);
     };
     const full = () => this.players().length >= MAX_PLAYERS && !this.players().some(x => x.a.name.toLowerCase() === String(m.name || '').trim().slice(0, 16).toLowerCase());
+    if (m.v !== PROTO) return refuse('Blockland was updated. Reload the page and join again.');
     if (m.mode === 'signup' && full()) return refuse('The server is full (4 of 4)');
     try { who = await this.accounts.enter(m); }
     catch (e) { console.error(e); who = { error: 'Accounts are not working right now. Your own worlds still work.' }; }
@@ -119,7 +121,7 @@ export class World extends DurableObject {
     if (!this.hostId) this.hostId = id;
     this.markHost();
     const hasWorld = !!this.get('upTo') || this.get('upTo') === 0;
-    this.send(ws, { t: 'welcome', id, slot, name, token: who.token, hostId: this.hostId, hasWorld, me: this.get('player:' + name.toLowerCase()) });
+    this.send(ws, { t: 'welcome', v: PROTO, id, slot, name, token: who.token, hostId: this.hostId, hasWorld, me: this.get('player:' + name.toLowerCase()) });
     if (hasWorld || this.hostId === id) this.admit(ws, hasWorld);
   }
 
@@ -182,7 +184,7 @@ export class World extends DurableObject {
     if (m.w && !isHost) delete m.w;
     if (m.ops || m.ch) {
       m.seq = ++this.seq;
-      this.buf.push({ seq: m.seq, ops: m.ops, ch: m.ch });
+      this.buf.push({ seq: m.seq, ops: m.ops, ch: m.ch, gw: m.gw });
       this.schedule();
       this.send(ws, { t: 'ack', n: m.n, seq: m.seq });
     }
