@@ -420,26 +420,49 @@ function mGator(e) {
   // (its health bar is drawn by drawBossBars, with the other bosses')
 }
 function Pg(c, pts) { ctx.fillStyle = tc(c); ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.fill(); }
-// back, body, belly, fins, markings: clownfish, blue tang, perch, angelfish
-const FISHPAL = [['#b84a0c', '#f5871f', '#ffc27a', '#e8620c', '#ffffff'], ['#163a9a', '#2a6ae0', '#7ab8ff', '#f8d030', '#0e1c4a'],
-  ['#3c6a2a', '#6f9e3c', '#e8e0a0', '#e0702a', '#26451c'], ['#b88410', '#f4cc30', '#fff0a0', '#f09018', '#30343a']];
+// smooth shapes written as SVG path text: Sh fills one, Ol outlines it
+function Sh(c, d) { ctx.fillStyle = tc(c); ctx.fill(new Path2D(d)); }
+function Ol(c, w, d) { ctx.strokeStyle = tc(c); ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(new Path2D(d)); }
+// back, body, belly, fins, markings, outline: clownfish, blue tang, perch, angelfish
+const FISHPAL = [['#c2500c', '#f8861c', '#ffc27a', '#f0700e', '#ffffff', '#4a1c06'], ['#1a3ea8', '#2a72e8', '#7ec4ff', '#f8d030', '#0c1640', '#081030'],
+  ['#3c6a2a', '#76a83e', '#ece6a8', '#e8702a', '#284a1c', '#1c3010'], ['#c89014', '#f8d438', '#fff4b0', '#f4a020', '#2c3038', '#4a3404']];
+const FISHBODY = ['M7 .4C6.4-2.6 3.4-4 .4-3.9C-2.4-3.8-4.2-2.2-5.6-1L-5.6 1C-4.2 2.2-2.4 3.8.4 3.9C3.4 4 6.4 3 7 .4Z',
+  'M6.8.6C6-2.8 3-4.4 0-4.3C-2.8-4.2-4.6-2-5.8-.8L-5.8.8C-4.6 2-2.8 4.2 0 4.3C3 4.4 5.8 3 6.8.6Z',
+  'M7.8.4C6-2 3-3.3 0-3.2C-2.6-3-4.4-1.6-6-.9L-6 .9C-4.4 1.6-2.6 2.8 0 3C3 3.2 6 2.4 7.8.4Z',
+  'M6.6.4C5-1 3.4-4.8-.2-5.4C-2.4-4-4-1.6-5.2-.6L-5.2.6C-4 1.6-2.4 4-.2 5.4C3.4 4.8 5 1.8 6.6.4Z'];
 function mFish(e) {
   if (e.hue === undefined) e.hue = rand() * 4 | 0;
-  const [back, body, belly, fin, mark] = FISHPAL[e.hue], f = Math.sin(e.walk * 3 + G.time * 5) * 1.3, tall = e.hue === 3 ? 3 : 0;
+  const h = e.hue, [back, body, belly, fin, mark, line] = FISHPAL[h], f = Math.sin(e.walk * 3 + G.time * 5) * 1.3, shape = FISHBODY[h];
   ctx.translate(0, -4); ctx.rotate(clamp(e.vy * .15, -.35, .35));
-  Pg(fin, [[-4, 0], [-9, -4 + f], [-7, f * .6], [-9, 4 + f]]);
-  Pg(fin, [[-3, -3], [-2, -6 - tall], [3, -3]]); Pg(fin, [[-2, 3], [-1, 5 + tall], [2, 3]]);
-  E(0, 0, 6, 3.8, body);
-  Pg(back, [[-5, -1.5], [-2, -3.7], [2, -3.7], [5, -1.8], [0, -2.3]]);
-  Pg(belly, [[-4, 2], [0, 1.3], [5, 1.2], [2, 3.5], [-2, 3.5]]);
-  if (e.hue === 0) for (const x of [-3, 1]) { R(x - .4, -3.2, 2, 6.4, '#1a1008'); R(x, -3.2, 1.2, 6.4, mark); }
-  else if (e.hue === 1) Pg(mark, [[-5, -.5], [0, -2.8], [2.5, -1], [-1, .8]]);
-  else if (e.hue === 2) for (let x = -3; x < 3; x += 2) R(x, -3, .9, 4.4, mark);
-  else for (const x of [-2.5, 1]) R(x, -3.5, 1.1, 7, mark);
-  Pg(fin, [[1, .4], [-2.2, 1.6 + f * .6], [.8, 2.4]]);
-  R(2.2, -1.8, .5, 3.4, back);
-  E(3.9, -.9, 1.4, 1.4, '#ffffff'); R(3.8, -1.4, 1.1, 1.3, '#101018'); R(4.4, -1.4, .4, .4, '#ffffff');
-  R(5, 1, 1.2, .5, back);
+  const finned = (d, rays) => { Sh(fin, d); Ol(line, .45, d); if (rays) Ol(line, .25, rays); };
+  // tail: round, crescent, forked or veil, by kind
+  if (h === 0) finned(`M-5 0C-6.4-2.6-8-${3.6 - f * .5}-9.4-${3 - f}C-10.2-1.4-10.2 1.4-9.4 ${3 + f}C-8 ${3.6 + f * .5}-6.4 2.6-5 0Z`, `M-5.6-.4L-8.8-${2 - f}M-5.6 0L-9.4 ${f * .8}M-5.6.4L-8.8 ${2 + f}`);
+  else if (h === 3) finned(`M-4.6 0L-9.6-${4.2 - f}Q-8 ${f * .5}-9.6 ${4.2 + f}Z`, `M-5.2-.3L-8.8-${2.6 - f}M-5.2 0L-8.4 ${f * .7}M-5.2.3L-8.8 ${2.6 + f}`);
+  else finned(`M-5.2 0L-9.6-${4 - f}Q-7.4 ${f * .7}-9.6 ${4 + f}Z`, `M-5.8-.3L-8.8-${2.6 - f}M-5.8.3L-8.8 ${2.6 + f}`);
+  // back and belly fins
+  if (h === 0) { finned('M-3.4-2.8Q-2-6 .2-5Q1-6.2 3.6-4.6L3.4-2.8Z'); finned('M-3 2.8Q-2.6 5.8.2 5L1.4 3.2Z'); }
+  else if (h === 1) { finned('M-4.6-1.8Q-2.6-6 3.4-4.6L4.6-2.6Z'); finned('M-4.6 1.8Q-2.6 6 2.4 4.6L3.6 2.6Z'); }
+  else if (h === 2) { finned('M-3.4-2.4L-3-5L-1.4-3.6L-.8-5.8L.8-4L1.8-5.8L3-3.4L4-4.6L4.6-2Z'); finned('M-3.6 1.8L-3.2 4.8L.6 3Z'); finned('M1 2.6L1.4 4.9L3.4 2.6Z'); }
+  else { finned('M-2.6-3.4Q-4-7.4-7.6-9.6Q-2-9 2-3.8Z', 'M-1.8-4.2L-5.4-8M-.2-4.6L-3.2-8'); finned('M-2.6 3.4Q-4 7.4-7.6 9.6Q-2 9 2 3.8Z', 'M-1.8 4.2L-5.4 8M-.2 4.6L-3.2 8'); Ol(fin, .5, `M2 3.4Q1 6.4-2 ${8.6 + f * .4}`); }
+  // body: shading and markings are clipped to its outline
+  Sh(body, shape);
+  ctx.save(); ctx.clip(new Path2D(shape));
+  Sh(back, 'M-7-7H8V-1.6Q2-3.6-7-.6Z');
+  Sh(belly, 'M-7 7H8V.8Q2 3.8-7 1.2Z');
+  if (h === 0) for (const d of ['M2.4-5Q4 0 2.4 5', 'M-1.6-5Q.4 0-1.6 5', 'M-5-5Q-4 0-5 5']) { Ol('#1a1008', 2.3, d); Ol(mark, 1.3, d); }
+  else if (h === 1) { Sh(mark, 'M4.2-1.6C2-4.4-3-4.2-5.4-1.4C-3-1.6-1.6-.8-2.4.4C-2.2 2 .6 2.2 1 .6C1.2-.6-.4-.8-.8 0C-.6-2.2 2.2-2.4 4.2-1.6Z'); Sh(fin, 'M-7-1.4L-3.4 0L-7 1.4Z'); }
+  else if (h === 2) { for (const [x, w] of [[-3.8, 1], [-1.4, 1.3], [1.2, 1.3], [3.6, .9]]) Sh(mark, `M${x} -5h${w}L${x + w * .5} 1.6Z`); }
+  else for (const [d, w] of [['M3.6-6Q2.6 0 3.6 6', 1.1], ['M.2-6Q-1 0 .2 6', 1.7], ['M-3.8-4Q-4.4 0-3.8 4', .9]]) Ol(mark, w, d);
+  // scales and a wet shine along the back
+  ctx.globalAlpha = .28;
+  for (const [x, y] of [[-3.4, -.4], [-2, -1.6], [-2, .8], [-.6, -.4], [.8, -1.6], [.8, .8]]) Ol(line, .3, `M${x} ${y - .8}q1 .8 0 1.6`);
+  ctx.globalAlpha = .55; Ol('#ffffff', .55, 'M-2.4-2.5Q.8-3.5 3.6-2.3'); ctx.globalAlpha = 1;
+  ctx.restore();
+  Ol(line, .55, shape);
+  Ol(line, .35, 'M2.6-1.9Q1.5.3 2.6 2.2');                 // gill
+  finned(`M1.6.5Q-.8 ${.2 + f * .5}-1.6 ${2 + f * .8}Q.6 ${2.8 + f * .3} 1.8 1.4Z`);      // side fin, paddling
+  E(4.3, -.8, 1.45, 1.45, '#ffffff'); E(4.55, -.75, .92, .98, '#101018'); E(4.95, -1.15, .34, .34, '#ffffff');
+  Ol(line, .4, h === 2 ? 'M7.6.7L5.8 1.3' : 'M6.7 1.2Q6 1.7 5.2 1.5');      // mouth
 }
 function mShark(e) {
   const f = Math.sin(e.walk) * 3, top = '#5a6e82', belly = '#dfe6ea';
@@ -596,15 +619,35 @@ function drawBoat(b, ox, oy) {
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(cx - 14 * u, sy, 28 * u, Math.max(1, u * .8));
   }
 }
-const BIRDPAL = [['#2f6fc0', '#8cc4f0', '#1d4a86'], ['#c0362c', '#f0a070', '#7a1e18'], ['#74604a', '#e0d0b0', '#46382a']];
+// body, belly, wing and tail, outline, beak: blue jay, cardinal, sparrow
+const BIRDPAL = [['#3478cc', '#e4eef8', '#20529a', '#10244a', '#3a3f4a'], ['#cc342a', '#ee7a52', '#8e1e1a', '#3c0c0a', '#f28a1e'], ['#8a6a4a', '#e8dac0', '#5c432c', '#2a1c10', '#d8a040']];
 function mBird(e) {
   if (e.hue === undefined) e.hue = rand() * 3 | 0;
-  const [body, belly, dark] = BIRDPAL[e.hue], f = Math.sin(G.time * (e.flee > 0 ? 22 : 11) + e.t);
-  Pg(dark, [[-3, -4], [-9, -6], [-8, -2]]);                // tail
-  Pg(dark, [[0, -5], [-3, -5 - f * 6], [3.5, -5]]);        // far wing
-  E(0, -3.5, 4.6, 2.8, body); E(.8, -2.6, 3, 1.6, belly); E(4, -5.6, 2.3, 2.2, body);
-  R(4.6, -6.5, 1, 1, '#101018'); Pg('#f2a21e', [[6, -6], [8.8, -5], [6, -4.3]]);
-  Pg(body, [[-2, -4], [-5, -4 - f * 7], [2, -4]]);         // near wing
+  const h = e.hue, [body, belly, wingC, line, beak] = BIRDPAL[h], f = Math.sin(G.time * (e.flee > 0 ? 22 : 11) + e.t);
+  const flap = (x, y, k, col, near) => {      // one wing with ragged flight feathers, swinging from the shoulder
+    const d = 'M2-.2Q.2-4.6-6.4-7.4L-5.2-5.4L-7-5.2L-5-3.6L-6.4-2.8L-4-1.8L-4.8-.8Q-2 .8 2-.2Z';
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, k < 0 ? Math.min(k, -.22) : Math.max(k, .22));
+    Sh(col, d); Ol(line, .4, d);
+    if (near) { Ol(line, .28, 'M0-1L-5.4-5.4M-.6-.6L-5.2-3.2M-1.4-.2L-4.2-1.6'); if (h === 0) Ol('#ffffff', .7, 'M.4-1.6L-2.8-3.6'); if (h === 2) Ol('#f4e8d0', .5, 'M.4-1.5L-2.6-3.2'); }
+    ctx.restore();
+  };
+  const tail = 'M-3-4.6L-9.4-6.6L-8.4-4.8L-10-3.8L-8.4-3.2L-9-1.6L-3-2.6Z';
+  Sh(wingC, tail); Ol(line, .4, tail); Ol(line, .28, 'M-3.6-4.1L-9-5M-3.6-3.3L-9-2.8');
+  flap(.8, -5, f * .85, wingC, false);
+  Ol('#c8802a', .5, 'M-.6-1.4L-1.8-.1M1-1.3L0 0');      // tucked feet
+  const shape = 'M-4.6-3.6C-3-6.2.4-6 2-7.4C3-8.7 5.8-8.6 6.4-6.4C6.8-4.6 6-3.4 5-2.4C3.4-.8.2-.6-1.8-1.4C-3.2-2-4-2.7-4.6-3.6Z';
+  Sh(body, shape);
+  ctx.save(); ctx.clip(new Path2D(shape));
+  Sh(belly, 'M6.6-4.4Q4-4.6 2.6-3.6Q.4-2.4-3-2.6L-3 1H7Z');
+  if (h === 0) { Ol('#10244a', .8, 'M6.6-4.8Q4.6-3.6 2.6-4.4'); }
+  else if (h === 1) Sh('#1a0c0c', 'M7-7L4.4-6.8Q3.6-5.4 4.6-4.4L7-4.4Z');
+  else { Sh('#f2e8d4', 'M6.6-5.6Q4.6-6 3.4-4.8Q4.6-3.8 6.6-4.4Z'); Sh('#5c432c', 'M2.4-7.4Q4-9 6.4-7.2L6-6.6Q4-7.6 2.4-6.6Z'); Ol(line, .3, 'M2.8-2.4l-.9.7M1-2l-1 .7M3.8-3l-.8.8'); }
+  ctx.restore();
+  Ol(line, .5, shape);
+  if (h < 2) { const crest = 'M3-7.8L2.2-10.6L4-9.4L4.4-10.4L5.8-7.9Z'; Sh(body, crest); Ol(line, .4, 'M3-7.8L2.2-10.6L4-9.4L4.4-10.4L5.8-7.9'); }
+  Sh(beak, 'M6.1-6.7L9.2-5.5L6.3-5.1Z'); Sh(beak, 'M6.3-5.1L8.3-4.9L6-4Z'); Ol(line, .28, 'M6.1-6.7L9.2-5.5L8 -5.2L8.3-4.9L6-4M6.3-5.1L9-5.4');
+  E(4.8, -6.4, .9, .9, '#ffffff'); E(5, -6.4, .62, .66, '#101018'); E(5.25, -6.65, .22, .22, '#ffffff');
+  flap(.2, -4.4, f, wingC, true);
 }
 function mBeetle(e) {
   const fly = e.dive > 0, sw = Math.sin(e.walk * 2) * .5, f = Math.sin(G.time * 40);
