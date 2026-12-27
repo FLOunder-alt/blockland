@@ -451,16 +451,17 @@ function decorate2() {      // water plants, palm trees and jungle fruit; only f
   }
 }
 const NOFISH = { snow: 1, mushroom: 1 };
+const FISH_MAX = 3;      // fish allowed around one spot; kept low so that water doesn't cause lag
 const FAUNA = { forest: ['pig', 'chicken', 'cow', 'sheep'], snow: ['penguin', 'sheep'], desert: ['camel'], jungle: ['frog', 'chicken', 'lizard'], mushroom: ['mooshroom', 'brown_mooshroom', 'mooshroom', 'brown_mooshroom'], swamp: ['frog', 'frog', 'lizard'], ocean: [], ash: [] };
 function spawnFauna(x) {
   if (x < 3 || x > W - 4) return;
   const list = FAUNA[biomeAt(x)], s = surfY[x];
-  const fishFull = () => mobs.filter(m => m.type === 'fish' && Math.abs(m.x - x) < 60).length >= 9;
-  if (biomeAt(x) === 'ocean') {      // open water gets small schools; sharks only come from a Shark Call
+  const fishFull = () => mobs.filter(m => m.type === 'fish' && Math.abs(m.x - x) < 60).length >= FISH_MAX;
+  if (biomeAt(x) === 'ocean') {      // open water can get a pair; sharks only come from a Shark Call
     if (rand() < .5 && !boxBlocked(x, s - .45, .7, .4)) { spawnMob('crab', x, s - .45); return; }
     if (s - SEA < 5 || fishFull()) return;
     const y = SEA + 1 + rand() * (s - SEA - 3);
-    for (let i = 0; i < 3; i++) if (getB(x + i, Math.floor(y)) === B.WATER) spawnMob('fish', x + i, y);
+    for (let i = 0; i < 2; i++) if (!fishFull() && getB(x + i, Math.floor(y)) === B.WATER) spawnMob('fish', x + i, y);
     return;
   }
   if (s > SEA && getB(x, s - 1) === B.WATER) {
