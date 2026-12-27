@@ -4,8 +4,6 @@
    Load order in index.html: assets.js, world.js, entities.js, main.js */
 'use strict';
 
-const FISH_MAX = 40;
-
 /* =====================================================================
    PLAYER
    ===================================================================== */
