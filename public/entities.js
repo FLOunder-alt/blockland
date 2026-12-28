@@ -255,20 +255,14 @@ function updatePlayer(dt) {
   p.placeCd -= dt;
 }
 
-function mobAtMouse() {
+function aimedInReach(e) {      // is the mouse on this mob or player, close enough to hit, with nothing in the way?
   const m = mouseWorld(), px = p.x + p.w / 2, py = p.y + p.h / 2;
-  for (const e of mobs) {
-    if (m.x >= e.x - .15 && m.x <= e.x + e.w + .15 && m.y >= e.y - .15 && m.y <= e.y + e.h + .15) {
-      const nx = e.w > 1.5 ? clamp(px, e.x, e.x + e.w) : e.x + e.w / 2, ny = e.w > 1.5 ? clamp(py, e.y, e.y + e.h) : e.y + e.h / 2;
-      const dx = nx - px, dy = ny - py;
-      if (dx * dx + dy * dy < 4.6 * 4.6) {
-        const ex = nx, ey = ny;
-        if (losCells(px, p.y + .5, ex, ey, Math.floor(ex), Math.floor(ey))) return e;
-      }
-    }
-  }
-  return null;
+  if (!(m.x >= e.x - .15 && m.x <= e.x + e.w + .15 && m.y >= e.y - .15 && m.y <= e.y + e.h + .15)) return false;
+  const nx = e.w > 1.5 ? clamp(px, e.x, e.x + e.w) : e.x + e.w / 2, ny = e.w > 1.5 ? clamp(py, e.y, e.y + e.h) : e.y + e.h / 2;
+  const dx = nx - px, dy = ny - py;
+  return dx * dx + dy * dy < 4.6 * 4.6 && losCells(px, p.y + .5, nx, ny, Math.floor(nx), Math.floor(ny));
 }
+function mobAtMouse() { return mobs.find(aimedInReach) || null; }
 
 function fireBow(f) {
   if (!G.creative) {
@@ -311,13 +305,21 @@ function interact(dt) {
   // --- left: attack or mine
   if (mouse.l) {
     if (it && it.scythe && p.scytheCd <= 0) scytheSpin(it);
-    const m = mobAtMouse(), bt = m || p.boat ? null : boatAtMouse();
+    const m = mobAtMouse(), foe = m ? null : playerAtMouse(), bt = m || foe || p.boat ? null : boatAtMouse();
     if (m) {
       p.mine = null;
       if (p.atk <= 0 && !(it && it.scythe)) {
         p.atk = .45; p.swing = 1;
         const dmg = (it && it.dmg ? it.dmg : 2) * damageMult();
         damageMob(m, dmg, Math.sign(m.x + m.w / 2 - (p.x + p.w / 2)) || p.face);
+        p.exh += .1;
+      }
+    } else if (foe) {
+      p.mine = null;
+      if (p.atk <= 0 && !(it && it.scythe)) {
+        p.atk = PVP_COOLDOWN; p.swing = 1;
+        const dmg = (it && it.dmg ? it.dmg : 2) * damageMult();
+        hitPlayer(foe, dmg, Math.sign(foe.ghost.x + foe.ghost.w / 2 - (p.x + p.w / 2)) || p.face);
         p.exh += .1;
       }
     } else if (bt) {
@@ -691,6 +693,8 @@ function updateArrows(dt) {
         for (const m of mobs) {
           if (!m.dead && a.x > m.x && a.x < m.x + m.w && a.y > m.y && a.y < m.y + m.h) { damageMob(m, a.dmg, Math.sign(a.vx) || 1); dead = true; break; }
         }
+        const foe = dead ? null : foes().find(o => a.x > o.ghost.x && a.x < o.ghost.x + o.ghost.w && a.y > o.ghost.y && a.y < o.ghost.y + o.ghost.h);
+        if (foe) { hitPlayer(foe, a.dmg, Math.sign(a.vx) || 1); dead = true; }
       } else eachPlayer(() => {
         if (dead || !(G.state === 'play' && a.x > p.x - rr && a.x < p.x + p.w + rr && a.y > p.y - rr && a.y < p.y + p.h + rr)) return;
         if (a.ice && !G.creative) p.chill = 2.5;

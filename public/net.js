@@ -10,6 +10,7 @@
 const PROTO = 2;                // bumped when the world's size or format changes: everyone must run the same one
 const NET_HZ = 12;              // messages per second while others are online (4 when alone)
 const VOID_NEAR = 20;           // a player within this many blocks of the Void's edge is "near" it
+const SEEN_BRIGHT = .1;         // darker than this (0 black, 1 full light) and a player's name stays hidden
 const TUNICS = [null, ['#3a62c0', '#e8b838'], ['#8a4ab0', '#48b8a0'], ['#c06a2a', '#3a7ad0']];      // [tunic, scarf] per player slot
 const ME = p;                   // the real player object of this browser
 const CREATIVE_NAME = 'Flounder-alt';      // the only account that can use Creative on the server (Ctrl+Shift+C)
@@ -126,6 +127,7 @@ function handleEvent(e, from) {
   if (e.to !== NET.id && e.to !== 'all') return;
   if (e.k === 'hurt') hurtPlayer(e.n, e.cause, e.force);
   else if (e.k === 'mobhit') mobHit(e.n, e.cause, e.src, e.force);
+  else if (e.k === 'pvp') pvpHurt(e.n, e.dir, from);
   else if (e.k === 'push') {
     if (G.state !== 'play') return;
     if (e.unboat) p.boat = null;
@@ -140,6 +142,22 @@ function handleEvent(e, from) {
   else if (e.k === 'claim') { const i = boats.findIndex(b => b.bid === e.bid && !b.g); if (i >= 0) { if (p.boat === boats[i]) p.boat = null; boats.splice(i, 1); } }
   else if (e.k === 'omni') { NET.fromNet = true; omniBlast(e.x, e.y); NET.fromNet = false; }
   else if (e.k === 'morning') morning();
+}
+
+/* ---------- friendly fire: the attacker's screen decides what was hit, the victim's browser applies armor and damage ---------- */
+const PVP_COOLDOWN = .65;      // a little longer than the .6 s of safety after a hit, so that every swing counts
+const foes = () => NET.on ? [...NET.peers.values()].filter(a => a.seen && !a.dead && !a.away && !a.creative) : [];
+const playerAtMouse = () => foes().find(a => aimedInReach(a.ghost)) || null;
+function hitPlayer(a, dmg, dir) {
+  const g = a.ghost;
+  sendTo(a.id, { k: 'pvp', n: Math.max(1, Math.round(dmg)), dir });
+  g.hurtT = .35; SFX.hit();
+  for (let i = 0; i < 5; i++) addPart(g.x + g.w / 2, g.y + g.h / 2, (rand() - .5) * 4, -rand() * 3, '#c83030', .5, .1);
+}
+function pvpHurt(n, dir, from) {
+  if (!hurtPlayer(n, 'pvp')) return;      // spawn protection, just hit, Creative, ...
+  if (G.state === 'dead') { const el = $('#deathmsg'); el.textContent = el.textContent.replace('You died', 'You were slain by ' + from.name); return; }
+  p.vx += dir * 6; p.vy = Math.min(p.vy, -4);
 }
 
 /* ---------- hooks into the game (single-player falls straight through) ---------- */
@@ -653,15 +671,22 @@ function drawPeers(ox, oy) {
   for (let i = 0; i < 4; i++) armor[i] = keep[i];
   inv[ME.sel] = held;
 }
+function canSee(g, ox, oy) {      // is any part of this player on screen and not lost in the dark?
+  const BRP = BR[G.bright], dm = BRP.dm0 + (1 - BRP.dm0) * dayf;
+  for (const x of [g.x + .05, g.x + g.w - .05]) for (const y of [g.y + .2, g.y + g.h / 2, g.y + g.h - .2]) {
+    const sx = x * T - ox, sy = y * T - oy;
+    if (sx >= 0 && sx <= cw && sy >= 0 && sy <= ch && cellBright(Math.floor(x), Math.floor(y), BRP, dm) > SEEN_BRIGHT) return true;
+  }
+  return false;
+}
 function drawNames(ox, oy) {
   if (!NET.on) return;
   ctx.save(); ctx.font = 'bold 12px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
   for (const a of NET.peers.values()) {
-    if (!a.seen || a.dead) continue;
-    const x = (a.ghost.x + a.ghost.w / 2) * T - ox, y = a.ghost.y * T - oy - T * .35, onScreen = x > 0 && x < cw && y > 20 && y < ch;
-    const text = onScreen ? a.name : a.name + ' ' + Math.round(Math.hypot(a.ghost.x - p.x, a.ghost.y - p.y)) + 'm';      // off screen: pinned to the edge with the distance
-    const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120);
-    ctx.strokeText(text, tx, ty); ctx.fillStyle = a.sleeping ? '#9ad0ff' : '#ffffff'; ctx.fillText(text, tx, ty);
+    if (!a.seen || a.dead || !canSee(a.ghost, ox, oy)) continue;      // a name only shows while you can see its player
+    const x = (a.ghost.x + a.ghost.w / 2) * T - ox, y = a.ghost.y * T - oy - T * .35;
+    const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120);      // kept clear of the screen edges and hotbar
+    ctx.strokeText(a.name, tx, ty); ctx.fillStyle = a.sleeping ? '#9ad0ff' : '#ffffff'; ctx.fillText(a.name, tx, ty);
   }
   ctx.restore();
 }

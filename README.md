@@ -33,6 +33,9 @@ On the title screen, press **Join** next to **Global Server**.
 - There is no Creative mode on the Global Server, except for one account: signed in as `Flounder-alt` (exactly, with
   that capital F), press **Ctrl+Shift+C** to turn Creative on or off for yourself only. Sign that name up before
   sharing the address, so nobody else takes it.
+- **Friendly fire is on:** swords, tools, fists, arrows, the scythe and TNT hurt other players. Armor protects you,
+  and a few seconds of spawn protection follow each respawn.
+- A player's name only shows while you can see them on your screen, not off screen or in the dark.
 - The world does not pause. Opening the menu leaves you standing in it.
 - Night is skipped only when everyone is in a bed.
 - One player's browser (the "host") runs the mobs, water and bosses. If they leave or switch tabs, another takes over.

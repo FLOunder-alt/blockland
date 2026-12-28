@@ -1045,6 +1045,13 @@ function drawHUD() {
   }
 }
 
+function cellBright(wx, wy, BRP, dm) {      // how brightly a cell is drawn: 0 black, 1 full light
+  let L = 0;
+  if (wx >= 0 && wx < W && wy >= 0 && wy < H) { const i = wy * W + wx; L = Math.max(skyL[i] * dm, blkL[i]); }
+  else if (wy < 0) L = 15 * dm;
+  const b = Math.pow(L / 15, BRP.gam);
+  return BRP.lift ? BRP.min + (1 - BRP.min) * b : Math.max(b, BRP.min);
+}
 function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = false;
   if (!world) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cw, ch); return; }
@@ -1120,10 +1127,7 @@ function render() {
   const dd = lightImg.data, BRP = BR[G.bright], dm = BRP.dm0 + (1 - BRP.dm0) * dayf;
   for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
     const wx = tx0 + x, wy = ty0 + y, o = (y * lw + x) * 4;
-    let L = 0;
-    if (wx >= 0 && wx < W && wy >= 0 && wy < H) { const i = wy * W + wx; L = Math.max(skyL[i] * dm, blkL[i]); }
-    else if (wy < 0) L = 15 * dm;
-    let b = Math.pow(L / 15, BRP.gam); b = BRP.lift ? BRP.min + (1 - BRP.min) * b : Math.max(b, BRP.min);
+    const b = cellBright(wx, wy, BRP, dm);
     dd[o] = BRP.tint[0]; dd[o + 1] = BRP.tint[1]; dd[o + 2] = BRP.tint[2]; dd[o + 3] = Math.round((1 - b) * 255);
   }
   lightCtx.putImageData(lightImg, 0, 0);

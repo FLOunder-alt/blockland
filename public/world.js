@@ -27,7 +27,7 @@ function syncSettingsUI() { for (const b of document.querySelectorAll('.seg butt
 let world = null, surfY = null, spawnPt = { x: W / 2, y: 30 };
 let dayf = 1, sunH = 1, phase = 0.03;
 const inv = new Array(36).fill(null), armor = new Array(4).fill(null), chests = new Map();
-const ARMOR_CAUSE = { zombie: 1, arrow: 1, explosion: 1, spider: 1, vulture: 1, beetle: 1, alligator: 1, shark: 1, imp: 1, mob: 1, yeti: 1, hazard: 1, magma: 1 };
+const ARMOR_CAUSE = { zombie: 1, arrow: 1, explosion: 1, spider: 1, vulture: 1, beetle: 1, alligator: 1, shark: 1, imp: 1, mob: 1, yeti: 1, hazard: 1, magma: 1, pvp: 1 };
 function armorRed() { let d = 0; for (const a of armor) if (a) d += ITEMS[a.k].def; return Math.min(.85, d * .024); }
 let cursorStack = null;
 const mobs = [], items = [], parts = [], arrows = [], tnts = [], boats = [];

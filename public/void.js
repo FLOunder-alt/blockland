@@ -689,6 +689,11 @@ function scytheSpin(it) {
     if (!m.dead && Math.hypot(clamp(cx, m.x, m.x + m.w) - cx, clamp(cy, m.y, m.y + m.h) - cy) <= VG.reach)
       damageMob(m, it.dmg * damageMult(), Math.sign(m.x + m.w / 2 - cx) || p.face);
   }
+  for (const a of foes()) {      // other players too, but a wall protects them
+    const g = a.ghost, gx = g.x + g.w / 2, gy = g.y + g.h / 2;
+    if (Math.hypot(clamp(cx, g.x, g.x + g.w) - cx, clamp(cy, g.y, g.y + g.h) - cy) <= VG.reach && losCells(cx, cy, gx, gy, Math.floor(gx), Math.floor(gy)))
+      hitPlayer(a, it.dmg * damageMult(), Math.sign(gx - cx) || p.face);
+  }
   tone(180, .35, 'sawtooth', .08, 520);
 }
 function useTeleporter(tx, ty) {
