@@ -514,6 +514,7 @@ function stepFluid(i) {
   if (nlv > 0 && (lv === 8 || supported)) {
     for (let dx = -1; dx <= 1; dx += 2) {
       const nx = x + dx; if (nx < 0 || nx >= W) continue;
+      if (inSafe(nx + .5) && !inSafe(x + .5)) continue;      // nothing pours into the safe zone from outside
       const n = i + dx, nid = world[n];
       if (nid === 0) setFluid(nx, y, id, nlv);
       else if (nid === id && flv[n] < nlv) { flv[n] = nlv; NET.mark(n); wake(nx, y); }

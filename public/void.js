@@ -40,7 +40,7 @@ function voidRestore() { if (voidPending) addVoid(voidPending.x, voidPending.y, 
 
 function voidEdible(x, y) {
   const id = getB(x, y);
-  return id !== 0 && !FLUID[id] && BLOCKS[id].hard !== Infinity && id !== B.OBSIDIAN && id !== B.VOID_BLOCK && id !== B.OMNI_TNT && !BLOCKS[id].voidOnly && !BLOCKS[id].key.endsWith('voidite_ore');
+  return id !== 0 && !inSafe(x + .5) && !FLUID[id] && BLOCKS[id].hard !== Infinity && id !== B.OBSIDIAN && id !== B.VOID_BLOCK && id !== B.OMNI_TNT && !BLOCKS[id].voidOnly && !BLOCKS[id].key.endsWith('voidite_ore');
 }
 function voidNearest(cx, cy, n, max = 200) {      // search outwards ring by ring
   const x0 = Math.floor(cx), y0 = Math.floor(cy), found = [], d = a => Math.hypot(a[0] + .5 - cx, a[1] + .5 - cy);
@@ -206,7 +206,7 @@ function omniCrater(x, y) {      // everything goes except bedrock and the blast
     const bx = x + dx, by = y + dy;
     if (dx * dx + dy * dy > OMNI_R * OMNI_R || bx < 0 || bx >= W || by < 0 || by >= H) continue;
     const id = getB(bx, by);
-    if (!id || id === B.BEDROCK || id === B.VOID_BLOCK || BLOCKS[id].voidOnly) continue;
+    if (!id || inSafe(bx + .5) || id === B.BEDROCK || id === B.VOID_BLOCK || BLOCKS[id].voidOnly) continue;
     if (!FLUID[id]) breakBlock(bx, by, false, true);
     if (FLUID[getB(bx, by)]) setB(bx, by, 0);
   }
@@ -644,7 +644,7 @@ function vgCorrupt(i) {
     if (x < 0 || x >= W) continue;
     for (let y = 0; y < H; y++) {
       const d = dx * dx + (y - cy) * (y - cy), id = world[y * W + x];
-      if (d >= bd || vgSafe(id)) continue;
+      if (d >= bd || vgSafe(id) || inSafe(x + .5)) continue;
       const box = { x, y, w: 1, h: 1 };
       if (!SOLID[id] && (overlap(p, box) || (NET.on && actors().some(a => overlap(a.ghost, box))) || mobs.some(m => overlap(m, box)))) continue;      // never bury anyone
       best = [x, y, id]; bd = d;

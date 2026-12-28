@@ -35,6 +35,10 @@ On the title screen, press **Join** next to **Global Server**.
   sharing the address, so nobody else takes it.
 - **Friendly fire is on:** swords, tools, fists, arrows, the scythe and TNT hurt other players. Armor protects you,
   and a few seconds of spawn protection follow each respawn.
+- **Safe zone:** 20 blocks to each side of the spawn point, marked by dashed lines. Weapons do nothing if the attacker
+  or the target is inside, and TNT doesn't hurt anyone there. Only `Flounder-alt` can build or break blocks in it
+  (that includes chopping trees and harvesting). Chests and doors still work, and monsters, falls and lava still hurt.
+  Change `SAFE_R` in `public/net.js` to adjust the size.
 - A player's name only shows while you can see them on your screen, not off screen or in the dark.
 - Press **Enter** to chat, then **Enter** to send or **Esc** to cancel. Everyone also sees a message when a player dies.
 - The world does not pause. Opening the menu leaves you standing in it.

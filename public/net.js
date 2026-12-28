@@ -146,17 +146,39 @@ function handleEvent(e, from) {
   else if (e.k === 'morning') morning();
 }
 
+/* ---------- safe zone around the world's spawn point (Global Server only) ----------
+   No damage from other players or TNT, and only CREATIVE_NAME can build or break. Explosions, the Void, OmniTNT,
+   Corrupted Void Blocks and flowing water or lava can't get at its blocks either. It reaches from the sky to bedrock. */
+const SAFE_R = 20;      // blocks to each side of the spawn point
+const safeLeft = () => Math.floor(spawnPt.x + .3) - SAFE_R;
+const safeRight = () => safeLeft() + SAFE_R * 2 + 1;
+const inSafe = x => NET.on && x >= safeLeft() && x < safeRight();
+const safeBody = e => inSafe(e.x + e.w / 2);
+const blockLocked = tx => inSafe(tx + .5) && NET.name !== CREATIVE_NAME;
+const lockedToast = () => toast('Safe zone: you can\'t build or break here', 1400);
+function drawSafeZone(ox, oy) {      // a dashed line down each edge
+  if (!NET.on) return;
+  ctx.save(); ctx.strokeStyle = 'rgba(120,255,160,.55)'; ctx.lineWidth = 2; ctx.setLineDash([8, 10]);
+  for (const edge of [safeLeft(), safeRight()]) {
+    const x = edge * T - ox; if (x < 0 || x > cw) continue;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /* ---------- friendly fire: the attacker's screen decides what was hit, the victim's browser applies armor and damage ---------- */
 const PVP_COOLDOWN = .65;      // a little longer than the .6 s of safety after a hit, so that every swing counts
 const foes = () => NET.on ? [...NET.peers.values()].filter(a => a.seen && !a.dead && !a.away && !a.creative) : [];
 const playerAtMouse = () => foes().find(a => aimedInReach(a.ghost)) || null;
 function hitPlayer(a, dmg, dir) {
   const g = a.ghost;
+  if (safeBody(p) || safeBody(g)) return;
   sendTo(a.id, { k: 'pvp', n: Math.max(1, Math.round(dmg)), dir });
   g.hurtT = .35; SFX.hit();
   for (let i = 0; i < 5; i++) addPart(g.x + g.w / 2, g.y + g.h / 2, (rand() - .5) * 4, -rand() * 3, '#c83030', .5, .1);
 }
 function pvpHurt(n, dir, from) {
+  if (safeBody(p) || safeBody(from.ghost)) return;
   NET.killer = from.name;      // for the death messages
   if (!hurtPlayer(n, 'pvp') || G.state === 'dead') return;      // no damage (spawn protection, just hit, Creative), or it was fatal
   p.vx += dir * 6; p.vy = Math.min(p.vy, -4);
@@ -601,7 +623,7 @@ function startWorld(welcome, data, replay) {      // build the world on this scr
     else { const h = homePoint(); p.x = h.x; p.y = h.y; }
   }
   p.fallFrom = p.y;
-  if (!me) toast('Welcome to the Global Server! Punch a tree to get started.', 5000);
+  if (!me) toast('Welcome to the Global Server! Walk out of the safe zone and punch a tree to get started.', 6000);
 }
 let login = null;      // { name, token }: kept so you stay signed in (the password is never stored)
 function savedLogin() {

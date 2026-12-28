@@ -296,7 +296,7 @@ function useBucket(k, tx, ty, tgt) {
 function interact(dt) {
   const mw = mouseWorld(), tx = Math.floor(mw.x), ty = Math.floor(mw.y);
   const sel = inv[p.sel], it = sel ? ITEMS[sel.k] : null;
-  const tgt = canTarget(tx, ty);
+  const tgt = canTarget(tx, ty), locked = blockLocked(tx);
   // --- bow charging
   if (it && it.bow) {
     if (mouse.r) { p.bowT = Math.min(1.2, p.bowT + dt); p.swing = Math.max(p.swing, .25); }
@@ -327,7 +327,8 @@ function interact(dt) {
       if (p.atk <= 0) { p.atk = .4; p.swing = 1; breakBoat(bt); }
     } else {
       const id = getB(tx, ty);
-      if (id !== 0 && BLOCKS[id].hard !== Infinity && tgt) {
+      if (locked && id !== 0 && tgt) { p.mine = null; lockedToast(); }
+      else if (id !== 0 && BLOCKS[id].hard !== Infinity && tgt) {
         if (!p.mine || p.mine.x !== tx || p.mine.y !== ty || p.mine.id !== id) { const bi = breakInfo(id); p.mine = { x: tx, y: ty, id, t: 0, need: bi.t, ok: bi.ok, snd: 0 }; }
         p.mine.t += dt; p.swing = 1; p.mine.snd -= dt;
         if (p.mine.snd <= 0) { p.mine.snd = .22; SFX.hit(); if (rand() < .5) addPart(tx + .5, ty + .5, (rand() - .5) * 3, -rand() * 3, BLOCKS[id].col, .4, .1); }
@@ -350,11 +351,11 @@ function interact(dt) {
     if (BEDPART[id] && tgt) { mouse.r = false; p.bowT = 0; p.placeCd = .5; sleepInBed(tx, ty); return; }
     if (useMilk(it)) { mouse.r = false; return; }
     if (it && it.bow) return;
-    if (id === B.OMNI_TNT && tgt && sel && sel.k === 'lighter') { mouse.r = false; p.placeCd = 1; omniBlast(tx, ty); return; }
-    if (id === B.TNT && tgt && sel && sel.k === 'lighter') {
+    if (id === B.OMNI_TNT && tgt && !locked && sel && sel.k === 'lighter') { mouse.r = false; p.placeCd = 1; omniBlast(tx, ty); return; }
+    if (id === B.TNT && tgt && !locked && sel && sel.k === 'lighter') {
       setB(tx, ty, 0); spawnTNT(tx, ty, 3); p.placeCd = .4; p.swing = 1; return;
     }
-    if (sel && tgt && trySow(sel.k, tx, ty)) mouse.r = false;
+    if (sel && tgt && !locked && trySow(sel.k, tx, ty)) mouse.r = false;
     else if (it && it.compass) { mouse.r = false; compassReset(); }
     else if (it && it.potion) { mouse.r = false; drinkPotion(it); }
     else if (it && it.reactor) { mouse.r = false; p.placeCd = .6; summonVoid(); }
@@ -366,6 +367,7 @@ function interact(dt) {
         for (let i = 0; i < 6; i++) addPart(p.x + p.w / 2, p.y + .6, (rand() - .5) * 3, -rand() * 3, '#ff6a8a', .6, .1);
       }
     } else if (it && it.pearl) { usePearl(); }
+    else if (locked && it && !it.food && (it.bonemeal || it.bed || it.door || it.trapdoor || it.bucket || it.tool === 'hoe' || it.plant || it.block !== undefined || (sel.k === 'lighter' && (id === B.TNT || id === B.OMNI_TNT)))) { lockedToast(); }
     else if (it && it.bonemeal) { useBoneMeal(tx, ty, tgt); }
     else if (it && it.bed) { placeBed(it, tx, ty, tgt); }
     else if (it && it.door) { placeDoor(it, tx, ty, tgt); }
@@ -645,6 +647,7 @@ function explode(cx, cy, r, dmg, src) {      // src: the creeper type, for its s
     const d = Math.hypot(dx, dy); if (d > r * (.8 + rand() * .3)) continue;
     const x = x0 + dx, y = y0 + dy; if (x < 0 || x >= W || y < 1 || y >= H - 1) continue;
     const id = getB(x, y);
+    if (inSafe(x + .5)) continue;
     if (id === 0 || FLUID[id] || id === B.OBSIDIAN || id === B.VOID_BLOCK || id === B.OMNI_TNT || BLOCKS[id].voidOnly || BLOCKS[id].hard === Infinity || (src === 'void' && BLOCKS[id].key.endsWith('voidite_ore'))) continue;
     if (id === B.TNT) { setB(x, y, 0); spawnTNT(x, y, .3 + rand() * .5); continue; }
     breakBlock(x, y, src !== 'void' && rand() < .3, true);
@@ -652,6 +655,7 @@ function explode(cx, cy, r, dmg, src) {      // src: the creeper type, for its s
   if (NET.on) sendTo('all', { k: 'boom', x: cx, y: cy, r });
   for (let i = 0; i < 40; i++) addPart(cx + (rand() - .5) * r, cy + (rand() - .5) * r, (rand() - .5) * 10, (rand() - .5) * 10 - 2, rand() < .5 ? '#777' : '#ffb040', .7 + rand() * .6, .2 + rand() * .2);
   eachPlayer(() => {
+    if (!src && safeBody(p)) return;      // TNT
     const pdx = p.x + p.w / 2 - cx, pdy = p.y + p.h / 2 - cy, pd = Math.hypot(pdx, pdy);
     if (G.state === 'play' && pd < r * 2) {
       const f = 1 - pd / (r * 2), dm = Math.ceil(dmg * f);
@@ -1298,7 +1302,7 @@ function yetiAI(m, dt, dx, dy, dist, playing) {
   if (!playing || dist > (m.anger > 0 ? 45 : 28)) { m.wind = 0; m.air = false; return { want: wander(m, dt), speed: .9, fo: 0 }; }
   if (m.cool <= 0 && overlap(m, p, .2)) { m.cool = rage ? .9 : 1.3; p.boat = null; mobHit(7, 'yeti', 'yeti'); p.vx = dir * 10; p.vy = -6; }
   const fx = Math.floor(mcx + dir * (m.w / 2 + .3));
-  for (let y = Math.floor(m.y); y < m.y + m.h - .1; y++) { const id = getB(fx, y); if (id === B.SPRUCE_LOG || id === B.SPRUCE_LEAVES) breakBlock(fx, y, false, true); }
+  for (let y = Math.floor(m.y); y < m.y + m.h - .1; y++) { const id = getB(fx, y); if ((id === B.SPRUCE_LOG || id === B.SPRUCE_LEAVES) && !inSafe(fx + .5)) breakBlock(fx, y, false, true); }
   if (m.wind > 0) {      // crouch before the leap, arms raised
     m.wind -= dt;
     if (m.wind <= 0) { m.air = true; m.airT = 0; m.vy = -13; m.vx = clamp(dx / .93, -12, 12); }

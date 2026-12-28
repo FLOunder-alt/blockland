@@ -1159,7 +1159,7 @@ function render() {
       ctx.strokeRect(tx * T - ox + 1, ty * T - oy + 1, T - 2, T - 2);
     }
   }
-  if (!G.cine) drawNames(ox, oy);
+  if (!G.cine) { drawSafeZone(ox, oy); drawNames(ox, oy); }
   // underwater tint / damage flash
   if (p.headWater) { ctx.fillStyle = biomeAt(Math.floor(p.x)) === 'mushroom' ? 'rgba(90,95,100,.35)' : 'rgba(30,80,190,.35)'; ctx.fillRect(0, 0, cw, ch); }
   if (p.hurtT > 0) { ctx.fillStyle = `rgba(255,0,0,${p.hurtT * .6})`; ctx.fillRect(0, 0, cw, ch); }
@@ -1770,7 +1770,7 @@ function updateInfo() {
   const hrs = (phase * 24 + 6) % 24, hh = Math.floor(hrs), mm = Math.floor((hrs - hh) * 60);
   const depth = Math.max(0, Math.floor(p.y + p.h - surfY[clamp(Math.floor(p.x), 0, W - 1)]));
   $('#topinfo').textContent = 'Day ' + (Math.floor(G.time / DAY_LEN) + 1) + '  ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') +
-    '  ·  ' + (p.y + p.h < surfY[clamp(Math.floor(p.x), 0, W - 1)] ? 'Surface' : 'Depth ' + depth) + '  ·  ' + Math.round(G.fps) + ' fps  ·  ' + biomeAt(Math.floor(p.x)) + (G.usedCreative ? '  ·  ★ ' + (G.creative ? 'Creative' : 'Creative used') : '') + (NET.on ? '  ·  ' + (NET.peers.size + 1) + '/4 online' : '');
+    '  ·  ' + (p.y + p.h < surfY[clamp(Math.floor(p.x), 0, W - 1)] ? 'Surface' : 'Depth ' + depth) + '  ·  ' + Math.round(G.fps) + ' fps  ·  ' + biomeAt(Math.floor(p.x)) + (G.usedCreative ? '  ·  ★ ' + (G.creative ? 'Creative' : 'Creative used') : '') + (NET.on ? '  ·  ' + (NET.peers.size + 1) + '/4 online' + (safeBody(p) ? '  ·  Safe zone' : '') : '');
 }
 let last = performance.now(), acc = 0;
 function frame(now) {
