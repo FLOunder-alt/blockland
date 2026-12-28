@@ -1703,6 +1703,7 @@ window.addEventListener('keydown', e => {
   if (loading) return;
   if (G.netMenu) { if (e.code === 'Escape' && !e.repeat) resume(); return; }
   if (netCreativeKey(e)) return;
+  if (netChatKey(e)) return;
   const a = KEYMAP[e.code];
   if (a) { K[a] = true; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); }
   if (e.code === 'KeyW' || e.code === 'ArrowUp') K.up = true;

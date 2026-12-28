@@ -128,6 +128,8 @@ function handleEvent(e, from) {
   if (e.k === 'hurt') hurtPlayer(e.n, e.cause, e.force);
   else if (e.k === 'mobhit') mobHit(e.n, e.cause, e.src, e.force);
   else if (e.k === 'pvp') pvpHurt(e.n, e.dir, from);
+  else if (e.k === 'chat') chatLine(from.name + ': ' + String(e.text).slice(0, 120));
+  else if (e.k === 'death') chatLine(from.name + ' ' + String(e.how).slice(0, 80), 'death');
   else if (e.k === 'push') {
     if (G.state !== 'play') return;
     if (e.unboat) p.boat = null;
@@ -155,10 +157,61 @@ function hitPlayer(a, dmg, dir) {
   for (let i = 0; i < 5; i++) addPart(g.x + g.w / 2, g.y + g.h / 2, (rand() - .5) * 4, -rand() * 3, '#c83030', .5, .1);
 }
 function pvpHurt(n, dir, from) {
-  if (!hurtPlayer(n, 'pvp')) return;      // spawn protection, just hit, Creative, ...
-  if (G.state === 'dead') { const el = $('#deathmsg'); el.textContent = el.textContent.replace('You died', 'You were slain by ' + from.name); return; }
+  NET.killer = from.name;      // for the death messages
+  if (!hurtPlayer(n, 'pvp') || G.state === 'dead') return;      // no damage (spawn protection, just hit, Creative), or it was fatal
   p.vx += dir * 6; p.vy = Math.min(p.vy, -4);
 }
+
+/* ---------- chat and death messages ---------- */
+const CHAT_LINES = 10;      // how many messages stay on screen
+function chatLine(text, kind) {
+  const log = $('#chatlog'), el = document.createElement('div');
+  el.textContent = text; el.className = kind || '';      // textContent: what people type is never treated as HTML
+  log.appendChild(el);
+  while (log.children.length > CHAT_LINES) log.firstChild.remove();
+  setTimeout(() => el.classList.add('old'), 10000);      // fades, and comes back while you are typing
+}
+function openChat() {
+  for (const k in K) K[k] = false;
+  mouse.l = mouse.r = false;
+  const box = $('#chatinput'); box.value = ''; box.classList.remove('hidden'); $('#chat').classList.add('open'); box.focus();
+}
+function closeChat() {
+  const box = $('#chatinput'); if (box.classList.contains('hidden')) return;
+  box.classList.add('hidden'); $('#chat').classList.remove('open'); box.blur();
+}
+function sendChat(typed) {
+  const text = typed.trim().slice(0, 120); if (!text || !NET.on) return;
+  chatLine(NET.name + ': ' + text); sendTo('all', { k: 'chat', text });
+}
+const isEnter = e => e.code === 'Enter' || e.code === 'NumpadEnter';
+function netChatKey(e) {      // true if this key press opened the chat box
+  if (!isEnter(e) || !NET.on || !NET.ready || G.state !== 'play' || G.invOpen || G.cine) return false;
+  e.preventDefault();
+  if (!e.repeat) openChat();
+  return true;
+}
+$('#chatinput').addEventListener('keydown', e => {
+  e.stopPropagation();      // typing must not move or use anything
+  if (e.isComposing) return;
+  if (isEnter(e)) { e.preventDefault(); sendChat(e.target.value); closeChat(); }
+  else if (e.code === 'Escape') { e.preventDefault(); closeChat(); }
+});
+$('#chatinput').addEventListener('blur', closeChat);
+
+const DEATH_NEWS = { spike: 'was impaled on a stalagmite', fall: 'fell from a high place', lava: 'tried to swim in lava', drowned: 'drowned', starved: 'starved to death',
+  zombie: 'was slain by a zombie', arrow: 'was shot by a skeleton', explosion: 'was blown up', spider: 'was bitten by a spider', vulture: 'was torn apart by the Vulture King', beetle: 'was rammed by a Scorched Beetle',
+  alligator: 'was eaten by an alligator', shark: 'was eaten by a shark', yeti: 'was crushed by the Yeti', imp: 'was incinerated by a hellfire imp', mob: 'was slain by a monster', hazard: 'was scorched or pricked', magma: 'was scorched or pricked', burnt: 'burned to death', poison: 'succumbed to poison' };
+const soloDie = die;
+die = function (cause) {
+  soloDie(cause);
+  if (!NET.on) return;
+  closeChat();
+  const byPlayer = cause === 'pvp';
+  if (byPlayer) { const el = $('#deathmsg'); el.textContent = el.textContent.replace('You died', 'You were slain by ' + NET.killer); }
+  const how = byPlayer ? 'was slain by ' + NET.killer : DEATH_NEWS[cause] || 'died';
+  chatLine(NET.name + ' ' + how, 'death'); sendTo('all', { k: 'death', how });
+};
 
 /* ---------- hooks into the game (single-player falls straight through) ---------- */
 const soloHurt = hurtPlayer;
@@ -505,6 +558,7 @@ function resetNet() {
   NET.on = NET.host = NET.ready = false; delete ME.tunic; NET.peers.clear(); NET.dirty.clear(); NET.pending.clear(); NET.sent.clear(); NET.shadow.clear();
   Object.assign(NET, { name: '', creative: false, n: 0, seq: 0, ev: [], ctx: null, acc: 0, idle: 0, snapT: 0, metaT: 0, lastS: '', lastMe: '', sleeping: null, queue: Promise.resolve() });
   p = ME; G.netMenu = false;
+  closeChat(); $('#chatlog').textContent = '';
 }
 function netDisconnect() {
   if (!NET.ws) return;

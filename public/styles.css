@@ -159,3 +159,11 @@ button{font:inherit;cursor:pointer}
 .netform { gap: 8px; flex-wrap: wrap; }
 .netform input { flex: 1; min-width: 110px; padding: 7px 9px; background: #2b2e35; border: 2px solid #0d0e10; color: #fff; font: inherit; user-select: text; -webkit-user-select: text; }
 .netform.hidden { display: none; }
+/* global server chat */
+#chat { position: fixed; left: 10px; bottom: 130px; width: min(420px, 70vw); z-index: 5; display: flex; flex-direction: column; gap: 4px; pointer-events: none; font-size: 13px; }
+#chatlog { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+#chatlog div { max-width: 100%; padding: 2px 6px; background: rgba(10,10,16,.65); border-radius: 3px; overflow-wrap: anywhere; transition: opacity .6s; }
+#chatlog div.death { color: #ff9c8a; }
+#chatlog div.old { opacity: 0; }
+#chat.open #chatlog div.old { opacity: 1; }
+#chatinput { pointer-events: auto; padding: 7px 9px; background: #2b2e35; border: 2px solid #0d0e10; color: #fff; font: inherit; user-select: text; -webkit-user-select: text; }

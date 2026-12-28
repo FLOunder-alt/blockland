@@ -36,6 +36,7 @@ On the title screen, press **Join** next to **Global Server**.
 - **Friendly fire is on:** swords, tools, fists, arrows, the scythe and TNT hurt other players. Armor protects you,
   and a few seconds of spawn protection follow each respawn.
 - A player's name only shows while you can see them on your screen, not off screen or in the dark.
+- Press **Enter** to chat, then **Enter** to send or **Esc** to cancel. Everyone also sees a message when a player dies.
 - The world does not pause. Opening the menu leaves you standing in it.
 - Night is skipped only when everyone is in a bed.
 - One player's browser (the "host") runs the mobs, water and bosses. If they leave or switch tabs, another takes over.
