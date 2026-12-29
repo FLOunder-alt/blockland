@@ -51,7 +51,17 @@ function updateBlocklandAI(dt) {
     const d = gapTo({ x: g.x, y: g.y, w: g.w, h: g.h }, q);
     if (d < enemyDist && d < 22) { enemy = q; enemyDist = d; }
   }
-  if (enemy) {
+  const mobTarget = !enemy ? mobs.filter(m => !m.dead && HOSTILE[m.type] && Math.hypot(m.x + m.w/2 - (g.x+g.w/2), m.y + m.h/2 - (g.y+g.h/2)) < 18).sort((x,y) => Math.hypot(x.x+x.w/2-g.x,x.y+x.h/2-g.y)-Math.hypot(y.x+y.w/2-g.x,y.y+y.h/2-g.y))[0] : null;
+  if (mobTarget) {
+    const mx = mobTarget.x + mobTarget.w/2, my = mobTarget.y + mobTarget.h/2;
+    const md = Math.hypot(mx-(g.x+g.w/2),my-(g.y+g.h/2));
+    a.targetId = 'mob:' + (mobTarget.nid || mobs.indexOf(mobTarget)); a.mode = 'fighting ' + mobTarget.type;
+    a.targetX = mx - Math.sign(mx-(g.x+g.w/2) || 1) * (md < 3 ? 2 : .8);
+    if (md < 3.1 && Math.abs(my-(g.y+g.h/2)) < 2.5 && a.attackCd <= 0 && losCells(g.x+g.w/2,g.y+g.h*.55,mx,my,Math.floor(mx),Math.floor(my))) {
+      a.attackCd = .8; g.face = Math.sign(mx-(g.x+g.w/2)) || g.face; g.swing = 1;
+      asActor(aiActor, () => damageMob(mobTarget, 4, g.face));
+    }
+  } else if (enemy) {
     const eg = enemy.ghost, ex = eg.x + eg.w / 2, ey = eg.y + eg.h / 2;
     const dxEnemy = ex - (g.x + g.w / 2), dyEnemy = ey - (g.y + g.h / 2);
     const visible = losCells(g.x + g.w / 2, g.y + g.h * .55, ex, ey, Math.floor(ex), Math.floor(ey));
@@ -128,19 +138,24 @@ function updateBlocklandAI(dt) {
       if (placed >= 4) { a.wood -= placed; a.built = true; a.mode = 'sheltering'; }
     }
   }
+  if (g.hp <= 0 && !a.dead) { a.dead = true; a.respawnT = 5; a.mode = 'respawning'; }
+  if (a.dead) { a.respawnT = Math.max(0, (a.respawnT || 5) - dt); if (a.respawnT <= 0) { a.dead = false; g.hp = 20; g.x = clamp(spawnPt.x + 4, 2, W - 3); g.y = spawnPt.y; g.vx = g.vy = 0; g.inv = 2; a.mode = 'returning'; } }
   if (g.x < 2 || g.x > W - 3) a.direction = -a.direction;
 }
 
 const meActor = { me: true, get id() { return NET.id; }, get ghost() { return ME; }, get dead() { return (NET.ctx ? NET.savedState : G.state) === 'dead'; } };
 function actors() { return [meActor, ...[...NET.peers.values()].filter(a => a.seen)]; }
+const aiActor = { bot: true, id: 'blocklandai', name: 'BlocklandAI', get ghost() { return NET.ai && NET.ai.ghost; }, get dead() { return !NET.ai || !!NET.ai.dead; }, away: false, creative: false };
 const living = () => actors().filter(a => !a.dead && !a.away);      // away: their tab is hidden, so leave them be
-const targets = () => living().filter(a => !(a.me ? NET.creative : a.creative));      // who mobs and the Void may go for
+const targets = () => [...living().filter(a => !(a.me ? NET.creative : a.creative)), ...(NET.ai && !NET.ai.dead ? [aiActor] : [])];      // include the AI as a mob target
 const actorById = id => id === NET.id ? meActor : NET.peers.get(id);
 const gapTo = (m, a) => Math.hypot(a.ghost.x + a.ghost.w / 2 - m.x - m.w / 2, a.ghost.y + a.ghost.h / 2 - m.y - m.h / 2);
 
 function leaveActor() {
   const a = NET.ctx; if (!a) return;
-  const g = p, s = NET.snap, d = a.push || (a.push = {});
+  const g = p;
+  if (a.bot) { p = ME; G.state = NET.savedState; G.creative = NET.creative; NET.ctx = null; return; }
+  const s = NET.snap, d = a.push || (a.push = {});
   if (g.vx !== s.vx) d.dvx = (d.dvx || 0) + g.vx - s.vx;
   if (g.vy !== s.vy) d.vy = g.vy;
   if (g.x !== s.x || g.y !== s.y) { d.x = g.x; d.y = g.y; }
@@ -520,7 +535,7 @@ function hostState() {
     items: items.filter(close).map(e => ({ nid: e.nid, k: e.k, n: e.n, x: e.x, y: e.y, delay: e.delay })),
     arrows: arrows.filter(a => !a.g && !a.fromPlayer),
     tnts: tnts.map(t => ({ x: t.x, y: t.y, fuse: t.fuse })),
-    ai: NET.ai ? { x: NET.ai.ghost.x, y: NET.ai.ghost.y, vx: NET.ai.ghost.vx, vy: NET.ai.ghost.vy, face: NET.ai.ghost.face, og: NET.ai.ghost.onGround, swing: NET.ai.ghost.swing, walk: NET.ai.ghost.walk, wood: NET.ai.wood, mode: NET.ai.mode, built: NET.ai.built } : null
+    ai: NET.ai ? { x: NET.ai.ghost.x, y: NET.ai.ghost.y, vx: NET.ai.ghost.vx, vy: NET.ai.ghost.vy, face: NET.ai.ghost.face, og: NET.ai.ghost.onGround, swing: NET.ai.ghost.swing, walk: NET.ai.ghost.walk, hp: NET.ai.ghost.hp, dead: NET.ai.dead, wood: NET.ai.wood, mode: NET.ai.mode, built: NET.ai.built } : null
   };
 }
 function chestChanges() {
@@ -636,7 +651,7 @@ function applyWorld(w) {
   for (let i = arrows.length - 1; i >= 0; i--) if (arrows[i].g === 'host') arrows.splice(i, 1);
   for (const a of w.arrows) arrows.push(Object.assign(a, { g: 'host' }));
   tnts.length = 0; for (const t of w.tnts) tnts.push(Object.assign({ w: .9, h: .9, vx: 0, vy: 0 }, t));
-  if (w.ai) { if (!NET.ai) startBlocklandAI(); const g = NET.ai.ghost; Object.assign(g, { netX: w.ai.x, netY: w.ai.y, vx: w.ai.vx, vy: w.ai.vy, face: w.ai.face, onGround: w.ai.og, swing: w.ai.swing, walk: w.ai.walk }); if (NET.host) { g.x = w.ai.x; g.y = w.ai.y; delete g.netX; delete g.netY; } NET.ai.wood = w.ai.wood || 0; NET.ai.mode = w.ai.mode || 'exploring'; NET.ai.built = !!w.ai.built; }
+  if (w.ai) { if (!NET.ai) startBlocklandAI(); const g = NET.ai.ghost; Object.assign(g, { netX: w.ai.x, netY: w.ai.y, vx: w.ai.vx, vy: w.ai.vy, face: w.ai.face, onGround: w.ai.og, swing: w.ai.swing, walk: w.ai.walk }); if (NET.host) { g.x = w.ai.x; g.y = w.ai.y; delete g.netX; delete g.netY; } NET.ai.wood = w.ai.wood || 0; NET.ai.mode = w.ai.mode || 'exploring'; NET.ai.built = !!w.ai.built; NET.ai.ghost.hp = w.ai.hp === undefined ? NET.ai.ghost.hp : w.ai.hp; NET.ai.dead = !!w.ai.dead; }
   else if (!NET.host) NET.ai = null;
 }
 function becomeHost() {      // take over running the world
