@@ -46,7 +46,7 @@ function updateBlocklandAI(dt) {
     if (a.wood < 8) {
       let best = null, bd = 22;
       for (let x = Math.max(2, gx - 22); x <= Math.min(W - 3, gx + 22); x++) {
-        for (let y = Math.max(2, gy - 8); y <= Math.min(H - 3, gy + 5); y++) {
+        for (let y = Math.max(2, gy - 3); y <= Math.min(H - 3, gy + 3); y++) {
           const id = getB(x, y), name = BLOCKS[id] && BLOCKS[id].name || '';
           if (!/log/i.test(name) || inSafe(x)) continue;
           const d = Math.hypot(x - gx, (y - gy) * 1.5);
@@ -77,10 +77,8 @@ function updateBlocklandAI(dt) {
   g.walk += Math.abs(g.vx) * dt * 2.2;
   if (a.tree && Math.abs(g.x + g.w / 2 - a.tree.x) < 2.8 && Math.abs(g.y - a.tree.y) < 5) {
     const id = getB(a.tree.x, a.tree.y), name = BLOCKS[id] && BLOCKS[id].name || '';
-    if (/log/i.test(name) && !inSafe(a.tree.x)) {
-      setB(a.tree.x, a.tree.y, 0); a.wood++; a.held = 'log'; g.swing = 1;
-      a.tree = null; a.think = .2;
-    }
+    if (/log/i.test(name) && !inSafe(a.tree.x)) { setB(a.tree.x, a.tree.y, 0); a.wood++; a.held = 'log'; g.swing = 1; a.tree = null; a.think = .2; }
+    else { a.tree = null; a.think = .1; }
   }
   // Build a small, open-front shelter from collected logs at night.
   if (night && a.wood >= 4 && !a.built && Math.abs(g.vx) < .5 && g.onGround) {
@@ -843,6 +841,6 @@ function drawNames(ox, oy) {
     const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120);      // kept clear of the screen edges and hotbar
     ctx.strokeText(a.name, tx, ty); ctx.fillStyle = a.sleeping ? '#9ad0ff' : '#ffffff'; ctx.fillText(a.name, tx, ty);
   }
-  if (NET.ai && NET.ai.seen && canSee(NET.ai.ghost, ox, oy)) { const g = NET.ai.ghost, x = (g.x + g.w / 2) * T - ox, y = g.y * T - oy - T * .35; const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120); ctx.strokeText('BlocklandAI', tx, ty); ctx.fillStyle = '#7ee7d8'; ctx.fillText('BlocklandAI', tx, ty); }
+  if (NET.ai && NET.ai.seen && canSee(NET.ai.ghost, ox, oy)) { const g = NET.ai.ghost, x = (g.x + g.w / 2) * T - ox, y = g.y * T - oy - T * .35; const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120); const tag = 'BlocklandAI · ' + (NET.ai.mode || 'exploring') + ' · ' + (NET.ai.wood || 0) + ' wood'; ctx.strokeText(tag, tx, ty); ctx.fillStyle = '#7ee7d8'; ctx.fillText(tag, tx, ty); }
   ctx.restore();
 }
