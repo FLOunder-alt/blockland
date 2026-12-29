@@ -37,9 +37,11 @@ function updateBlocklandAI(dt) {
   if (!NET.host || !NET.ai || !world) return;
   const a = NET.ai, g = a.ghost; NET.aiT -= dt;
   if (NET.aiT <= 0) { NET.aiT = 1.2 + rand() * 2.8; a.direction = rand() < .48 ? -1 : 1; a.jumpNext = rand() < .55; }
-  const oldP = p, oldState = G.state, oldCreative = G.creative, oldK = K, oldL = mouse.l, oldR = mouse.r;
-  p = g; G.state = 'play'; G.creative = true; K = { left: a.direction < 0, right: a.direction > 0, jump: !!a.jumpNext, sprint: false, down: false, up: false }; mouse.l = mouse.r = false;
-  try { updatePlayer(dt); } finally { p = oldP; G.state = oldState; G.creative = oldCreative; K = oldK; mouse.l = oldL; mouse.r = oldR; }
+  const oldP = p, oldState = G.state, oldCreative = G.creative, oldK = Object.assign({}, K), oldL = mouse.l, oldR = mouse.r;
+  p = g; G.state = 'play'; G.creative = true;
+  for (const k in K) K[k] = false; K.left = a.direction < 0; K.right = a.direction > 0; K.jump = !!a.jumpNext;
+  mouse.l = mouse.r = false;
+  try { updatePlayer(dt); } finally { p = oldP; G.state = oldState; G.creative = oldCreative; for (const k in K) K[k] = !!oldK[k]; mouse.l = oldL; mouse.r = oldR; }
   g.walk += Math.abs(g.vx) * dt * 2.2; g.swing = Math.max(0, g.swing - dt * 4); if (g.onGround) a.jumpNext = false;
   if (g.x < 2 || g.x > W - 3) a.direction = -a.direction;
 }
