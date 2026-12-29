@@ -334,8 +334,9 @@ die = function (cause) {
   soloDie(cause);
   if (!NET.on) return;
   closeChat();
-  const byPlayer = cause === 'pvp';
+  const byPlayer = cause === 'pvp', byAI = cause === 'blocklandai';
   if (byPlayer) { const el = $('#deathmsg'); el.textContent = el.textContent.replace('You died', 'You were slain by ' + NET.killer); }
+  else if (byAI) { const el = $('#deathmsg'); el.textContent = el.textContent.replace('You died', 'You were attacked by BlocklandAI'); }
   const how = byPlayer ? 'was slain by ' + NET.killer : DEATH_NEWS[cause] || 'died';
   chatLine(NET.name + ' ' + how, 'death'); sendTo('all', { k: 'death', how });
 };
