@@ -30,7 +30,7 @@ function newGhost() {
 function startBlocklandAI() {
   if (NET.ai) return;
   const ghost = newGhost(); ghost.x = clamp(spawnPt.x + 4, 2, W - 3); ghost.y = spawnPt.y; ghost.face = 1; ghost.god = 999;
-  Object.assign(ghost, { hp: 20, food: 20, sat: 5, exh: 0, air: 10, atk: 0, regen: 0, starve: 0, lavaT: 0, drownT: 0, exhSeen: 0, jumpPrev: false, ladderCd: 0, safeFall: true });
+  Object.assign(ghost, { hp: 20, food: 20, sat: 5, exh: 0, air: 10, atk: 0, regen: 0, starve: 0, lavaT: 0, drownT: 0, exhSeen: 0, jumpPrev: false, ladderCd: 0, burnT: 0, poisonT: 0, safeFall: true });
   NET.ai = { id: 'blocklandai', name: 'BlocklandAI', slot: 2, ghost, seen: true, dead: false, away: false, creative: false, armor: [], held: 'log', full: false, sleeping: false, trk: null, push: null, bot: true, direction: 1, jumpNext: false, wood: 0, mode: 'exploring', targetX: ghost.x, think: 0, built: false };
   NET.aiT = 1.5;
 }
