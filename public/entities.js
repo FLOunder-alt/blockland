@@ -9,6 +9,12 @@
    ===================================================================== */
 function hurtPlayer(n, cause, force) {      // returns true if the damage landed
   if (G.state !== 'play' || G.creative || p.god > 0) return false;      // god: spawn protection
+  if (NET && NET.ctx && NET.ctx.bot) {
+    if (!force && p.inv > 0) return false;
+    p.hp = Math.max(0, p.hp - n); p.inv = force ? Math.max(p.inv, .2) : .6; p.hurtT = .35; SFX.hurt();
+    if (p.hp <= 0) { NET.ai.dead = true; NET.ai.respawnT = 5; NET.ai.mode = 'respawning'; }
+    return true;
+  }
   if (p.fx.fireRes && FIRE_CAUSE[cause]) return false;
   if (!force && p.inv > 0) return false;
   if (ARMOR_CAUSE[cause]) { const r = armorRed(); if (r > 0) n = Math.max(1, Math.round(n * (1 - r))); }
