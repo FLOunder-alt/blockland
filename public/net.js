@@ -38,29 +38,64 @@ function updateBlocklandAI(dt) {
   if (!NET.host || !NET.ai || !world) return;
   const a = NET.ai, g = a.ghost;
   a.think -= dt;
+  a.attackCd = Math.max(0, (a.attackCd || 0) - dt);
+  a.recover = Math.max(0, (a.recover || 0) - dt);
   const gx = Math.floor(g.x + g.w / 2), gy = Math.floor(g.y + g.h);
   const night = dayf < .38;
-  // Find a nearby tree when supplies are low. Only harvest outside the protected spawn zone.
-  if (a.think <= 0) {
-    a.think = 1.0;
-    if (a.wood < 8) {
-      let best = null, bd = 22;
-      for (let x = Math.max(2, gx - 22); x <= Math.min(W - 3, gx + 22); x++) {
-        for (let y = Math.max(2, gy - 3); y <= Math.min(H - 3, gy + 3); y++) {
-          const id = getB(x, y), name = BLOCKS[id] && BLOCKS[id].name || '';
-          if (!/log/i.test(name) || inSafe(x)) continue;
-          const d = Math.hypot(x - gx, (y - gy) * 1.5);
-          if (d < bd) { bd = d; best = { x, y }; }
-        }
-      }
-      if (best) { a.targetX = best.x + .5; a.mode = 'gathering wood'; a.tree = best; }
-      else { a.tree = null; a.mode = night && a.wood >= 4 ? 'building shelter' : 'exploring'; a.targetX = clamp(gx + (rand() < .5 ? -1 : 1) * (8 + rand() * 10), 3, W - 4); }
-    } else if (night && a.wood >= 4 && !a.built) { a.mode = 'building shelter'; a.targetX = gx; }
-    else { a.tree = null; a.mode = 'exploring'; a.targetX = clamp(gx + (rand() < .5 ? -1 : 1) * (10 + rand() * 18), 3, W - 4); }
+
+  // Combat takes priority: BlocklandAI actively defends itself against nearby, non-Creative players.
+  const enemies = [meActor, ...[...NET.peers.values()].filter(q => q.seen)]
+    .filter(q => !q.dead && !q.away && !(q.me ? NET.creative : q.creative) && !safeBody(q.ghost));
+  let enemy = null, enemyDist = Infinity;
+  for (const q of enemies) {
+    const d = gapTo({ x: g.x, y: g.y, w: g.w, h: g.h }, q);
+    if (d < enemyDist && d < 22) { enemy = q; enemyDist = d; }
   }
-  const tx = Math.floor(a.targetX), dx = a.targetX - (g.x + g.w / 2);
+  if (enemy) {
+    const eg = enemy.ghost, ex = eg.x + eg.w / 2, ey = eg.y + eg.h / 2;
+    const dxEnemy = ex - (g.x + g.w / 2), dyEnemy = ey - (g.y + g.h / 2);
+    const visible = losCells(g.x + g.w / 2, g.y + g.h * .55, ex, ey, Math.floor(ex), Math.floor(ey));
+    a.targetId = enemy.id;
+    a.mode = g.hp <= 6 ? 'retreating from player' : enemyDist <= 2.25 && visible ? 'attacking player' : 'defending against player';
+    if (g.hp <= 6) {
+      a.targetX = clamp(g.x - Math.sign(dxEnemy || 1) * 9, 3, W - 4);
+    } else {
+      a.targetX = ex - Math.sign(dxEnemy || 1) * (enemyDist < 3 ? 3.2 : 1.0);
+    }
+    if (enemyDist <= 2.25 && Math.abs(dyEnemy) < 2.2 && visible && a.attackCd <= 0 && !safeBody(eg)) {
+      const dir = Math.sign(dxEnemy) || g.face || 1;
+      a.attackCd = 1.05;
+      g.face = dir; g.swing = 1; a.mode = 'attacking player';
+      const damage = 3 + (g.hp < 10 ? 1 : 0);
+      if (enemy.me) {
+        if (hurtPlayer(damage, 'blocklandai')) { p.vx += dir * 5.5; p.vy = Math.min(p.vy, -3.5); }
+      } else {
+        sendTo(enemy.id, { k: 'aihit', n: damage, dir, source: 'BlocklandAI' });
+      }
+    }
+  } else {
+    a.targetId = null;
+    if (a.think <= 0) {
+      a.think = 1.0;
+      if (a.wood < 8) {
+        let best = null, bd = 22;
+        for (let x = Math.max(2, gx - 22); x <= Math.min(W - 3, gx + 22); x++) {
+          for (let y = Math.max(2, gy - 3); y <= Math.min(H - 3, gy + 3); y++) {
+            const id = getB(x, y), name = BLOCKS[id] && BLOCKS[id].name || '';
+            if (!/log/i.test(name) || inSafe(x)) continue;
+            const d = Math.hypot(x - gx, (y - gy) * 1.5);
+            if (d < bd) { bd = d; best = { x, y }; }
+          }
+        }
+        if (best) { a.targetX = best.x + .5; a.mode = 'gathering wood'; a.tree = best; }
+        else { a.tree = null; a.mode = night && a.wood >= 4 ? 'building shelter' : 'exploring'; a.targetX = clamp(gx + (rand() < .5 ? -1 : 1) * (8 + rand() * 10), 3, W - 4); }
+      } else if (night && a.wood >= 4 && !a.built) { a.mode = 'building shelter'; a.targetX = gx; }
+      else { a.tree = null; a.mode = 'exploring'; a.targetX = clamp(gx + (rand() < .5 ? -1 : 1) * (10 + rand() * 18), 3, W - 4); }
+    }
+  }
+
+  const dx = a.targetX - (g.x + g.w / 2);
   a.direction = Math.abs(dx) < .7 ? 0 : Math.sign(dx);
-  // Jump when a solid block is directly in the way.
   const front = Math.floor(g.x + (a.direction > 0 ? g.w + .12 : -.12));
   const feet = Math.floor(g.y + g.h - .08);
   a.jumpNext = a.direction !== 0 && (solidAt(front, feet - 1) || solidAt(front, feet - 2)) && g.onGround;
@@ -68,6 +103,7 @@ function updateBlocklandAI(dt) {
   p = g; G.state = 'play';
   for (const k in K) K[k] = false;
   K.left = a.direction < 0; K.right = a.direction > 0; K.jump = !!a.jumpNext;
+  K.sprint = !!enemy && g.hp > 6;
   mouse.l = mouse.r = false;
   try { updatePlayer(dt); } finally {
     p = oldP; G.state = oldState;
@@ -75,22 +111,19 @@ function updateBlocklandAI(dt) {
     mouse.l = oldL; mouse.r = oldR;
   }
   g.walk += Math.abs(g.vx) * dt * 2.2;
-  if (a.tree && Math.abs(g.x + g.w / 2 - a.tree.x) < 2.8 && Math.abs(g.y - a.tree.y) < 5) {
+  if (!enemy && a.tree && Math.abs(g.x + g.w / 2 - a.tree.x) < 2.8 && Math.abs(g.y - a.tree.y) < 5) {
     const id = getB(a.tree.x, a.tree.y), name = BLOCKS[id] && BLOCKS[id].name || '';
     if (/log/i.test(name) && !inSafe(a.tree.x)) { setB(a.tree.x, a.tree.y, 0); a.wood++; a.held = 'log'; g.swing = 1; a.tree = null; a.think = .2; }
     else { a.tree = null; a.think = .1; }
   }
-  // Build a small, open-front shelter from collected logs at night.
-  if (night && a.wood >= 4 && !a.built && Math.abs(g.vx) < .5 && g.onGround) {
+  if (!enemy && night && a.wood >= 4 && !a.built && Math.abs(g.vx) < .5 && g.onGround) {
     const x = Math.floor(g.x + g.w / 2), y = Math.floor(g.y + g.h);
     if (!inSafe(x) && y > 4 && y < H - 4) {
       let placed = 0;
-      for (let dx2 = -2; dx2 <= 2; dx2++) {
-        for (let dy2 = -1; dy2 >= -3; dy2--) {
-          if (dx2 === 0 && dy2 === -1) continue;
-          const bx = x + dx2, by = y + dy2;
-          if (getB(bx, by) === 0 && placed < a.wood) { setB(bx, by, B.LOG); placed++; }
-        }
+      for (let dx2 = -2; dx2 <= 2; dx2++) for (let dy2 = -1; dy2 >= -3; dy2--) {
+        if (dx2 === 0 && dy2 === -1) continue;
+        const bx = x + dx2, by = y + dy2;
+        if (getB(bx, by) === 0 && placed < a.wood) { setB(bx, by, B.LOG); placed++; }
       }
       if (placed >= 4) { a.wood -= placed; a.built = true; a.mode = 'sheltering'; }
     }
@@ -199,6 +232,7 @@ function handleEvent(e, from) {
   if (e.k === 'hurt') hurtPlayer(e.n, e.cause, e.force);
   else if (e.k === 'mobhit') mobHit(e.n, e.cause, e.src, e.force);
   else if (e.k === 'pvp') pvpHurt(e.n, e.dir, from);
+  else if (e.k === 'aihit') { if (!safeBody(p) && hurtPlayer(e.n, 'blocklandai')) { p.vx += e.dir * 5.5; p.vy = Math.min(p.vy, -3.5); } }
   else if (e.k === 'chat') chatLine(from.name + ': ' + String(e.text).slice(0, 120));
   else if (e.k === 'death') chatLine(from.name + ' ' + String(e.how).slice(0, 80), 'death');
   else if (e.k === 'push') {
@@ -293,7 +327,7 @@ $('#chatinput').addEventListener('keydown', e => {
 $('#chatinput').addEventListener('blur', closeChat);
 
 const DEATH_NEWS = { spike: 'was impaled on a stalagmite', fall: 'fell from a high place', lava: 'tried to swim in lava', drowned: 'drowned', starved: 'starved to death',
-  zombie: 'was slain by a zombie', arrow: 'was shot by a skeleton', explosion: 'was blown up', spider: 'was bitten by a spider', vulture: 'was torn apart by the Vulture King', beetle: 'was rammed by a Scorched Beetle',
+  blocklandai: 'was attacked by BlocklandAI', zombie: 'was slain by a zombie', arrow: 'was shot by a skeleton', explosion: 'was blown up', spider: 'was bitten by a spider', vulture: 'was torn apart by the Vulture King', beetle: 'was rammed by a Scorched Beetle',
   alligator: 'was eaten by an alligator', shark: 'was eaten by a shark', yeti: 'was crushed by the Yeti', imp: 'was incinerated by a hellfire imp', mob: 'was slain by a monster', hazard: 'was scorched or pricked', magma: 'was scorched or pricked', burnt: 'burned to death', poison: 'succumbed to poison' };
 const soloDie = die;
 die = function (cause) {
