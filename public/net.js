@@ -18,7 +18,7 @@ const CREATIVE_NAME = 'Flounder-alt';      // the only account that can use Crea
 var NET = {
   on: false, host: false, ready: false, ws: null, id: null, slot: 0, peers: new Map(),
   dirty: new Set(), pending: new Map(), sent: new Map(), n: 0, seq: 0, ev: [], shadow: new Map(),
-  name: '', creative: false, ctx: null, savedState: 'play', snap: null, acc: 0, idle: 0, snapT: 0, metaT: 0, lastS: '', lastMe: '', sleeping: null, queue: Promise.resolve(), fromNet: false,
+  name: '', creative: false, ctx: null, savedState: 'play', snap: null, acc: 0, idle: 0, snapT: 0, metaT: 0, lastS: '', lastMe: '', sleeping: null, queue: Promise.resolve(), fromNet: false, ai: null, aiT: 0,
   client() { return this.on && !this.host; },
   mark(i) { if (this.on && this.ready) this.dirty.add(i); }
 };
@@ -27,6 +27,23 @@ var NET = {
 function newGhost() {
   return { x: 0, y: 0, w: .6, h: 1.8, vx: 0, vy: 0, face: 1, onGround: true, hitX: false, hp: 20, boat: null, fx: {}, chill: 0, god: 0, inv: 0, hurtT: 0, walk: 0, sel: 0, swing: 0, spinT: 0, fallFrom: 0, bowT: 0, mine: null, placeCd: 0 };
 }
+function startBlocklandAI() {
+  if (NET.ai) return;
+  const ghost = newGhost(); ghost.x = clamp(spawnPt.x + 4, 2, W - 3); ghost.y = spawnPt.y; ghost.face = 1; ghost.god = 999;
+  NET.ai = { id: 'blocklandai', name: 'BlocklandAI', slot: 2, ghost, seen: true, dead: false, away: false, creative: true, armor: [], held: null, full: false, sleeping: false, trk: null, push: null, bot: true, direction: 1, jumpNext: false };
+  NET.aiT = 1.5;
+}
+function updateBlocklandAI(dt) {
+  if (!NET.host || !NET.ai || !world) return;
+  const a = NET.ai, g = a.ghost; NET.aiT -= dt;
+  if (NET.aiT <= 0) { NET.aiT = 1.2 + rand() * 2.8; a.direction = rand() < .48 ? -1 : 1; a.jumpNext = rand() < .55; }
+  const oldP = p, oldState = G.state, oldCreative = G.creative, oldK = K, oldL = mouse.l, oldR = mouse.r;
+  p = g; G.state = 'play'; G.creative = true; K = { left: a.direction < 0, right: a.direction > 0, jump: !!a.jumpNext, sprint: false, down: false, up: false }; mouse.l = mouse.r = false;
+  try { updatePlayer(dt); } finally { p = oldP; G.state = oldState; G.creative = oldCreative; K = oldK; mouse.l = oldL; mouse.r = oldR; }
+  g.walk += Math.abs(g.vx) * dt * 2.2; g.swing = Math.max(0, g.swing - dt * 4); if (g.onGround) a.jumpNext = false;
+  if (g.x < 2 || g.x > W - 3) a.direction = -a.direction;
+}
+
 const meActor = { me: true, get id() { return NET.id; }, get ghost() { return ME; }, get dead() { return (NET.ctx ? NET.savedState : G.state) === 'dead'; } };
 function actors() { return [meActor, ...[...NET.peers.values()].filter(a => a.seen)]; }
 const living = () => actors().filter(a => !a.dead && !a.away);      // away: their tab is hidden, so leave them be
@@ -368,6 +385,7 @@ function mpUpdate(dt) {
   if (G.chestIdx && G.chestIdx.some(i => !IS_CHEST[world[i]])) closeInv();
   updateBoats(dt);
   if (NET.host) {
+    if (!NET.ai) startBlocklandAI(); updateBlocklandAI(dt);
     updateMobs(dt); updateSpawns(dt); updateFish(dt); updateArrows(dt); updateTnts(dt); mpItems(dt);
     G.fw += dt; if (G.fw >= .12) { G.fw = 0; processFluids(actW); }
     G.fl += dt; if (G.fl >= .55) { G.fl = 0; processFluids(actL); }
@@ -379,6 +397,7 @@ function mpUpdate(dt) {
     for (const t of tnts) t.fuse -= dt;
   }
   for (const a of NET.peers.values()) if (a.seen) { const g = a.ghost, ox = g.x; glide(g, dt, 6); g.walk += Math.abs(g.x - ox) * 2.2; g.swing = Math.max(0, g.swing - dt * 4); g.spinT = Math.max(0, g.spinT - dt); g.hurtT = Math.max(0, g.hurtT - dt); }
+  if (NET.ai && !NET.host) { const g = NET.ai.ghost, ox = g.x; glide(g, dt, 6); g.walk += Math.abs(g.x - ox) * 2.2; g.swing = Math.max(0, g.swing - dt * 4); }
   for (const b of boats) if (b.g) glide(b, dt, 4);
   updateParts(dt);
   if (Math.abs(p.x - G.lightCx) > 300) G.lightDirty = true;
@@ -411,7 +430,8 @@ function hostState() {
     mobs: mobs.filter(m => !m.dead && (BOSS[m.type] || tracked.has(m.nid) || close(m))),
     items: items.filter(close).map(e => ({ nid: e.nid, k: e.k, n: e.n, x: e.x, y: e.y, delay: e.delay })),
     arrows: arrows.filter(a => !a.g && !a.fromPlayer),
-    tnts: tnts.map(t => ({ x: t.x, y: t.y, fuse: t.fuse }))
+    tnts: tnts.map(t => ({ x: t.x, y: t.y, fuse: t.fuse })),
+    ai: NET.ai ? { x: NET.ai.ghost.x, y: NET.ai.ghost.y, vx: NET.ai.ghost.vx, vy: NET.ai.ghost.vy, face: NET.ai.ghost.face, og: NET.ai.ghost.onGround, swing: NET.ai.ghost.swing, walk: NET.ai.ghost.walk } : null
   };
 }
 function chestChanges() {
@@ -527,6 +547,8 @@ function applyWorld(w) {
   for (let i = arrows.length - 1; i >= 0; i--) if (arrows[i].g === 'host') arrows.splice(i, 1);
   for (const a of w.arrows) arrows.push(Object.assign(a, { g: 'host' }));
   tnts.length = 0; for (const t of w.tnts) tnts.push(Object.assign({ w: .9, h: .9, vx: 0, vy: 0 }, t));
+  if (w.ai) { if (!NET.ai) startBlocklandAI(); const g = NET.ai.ghost; Object.assign(g, { netX: w.ai.x, netY: w.ai.y, vx: w.ai.vx, vy: w.ai.vy, face: w.ai.face, onGround: w.ai.og, swing: w.ai.swing, walk: w.ai.walk }); if (NET.host) { g.x = w.ai.x; g.y = w.ai.y; delete g.netX; delete g.netY; } }
+  else if (!NET.host) NET.ai = null;
 }
 function becomeHost() {      // take over running the world
   if (NET.host) return;
@@ -577,7 +599,7 @@ function receive(m) {
 
 /* ---------- joining and leaving ---------- */
 function resetNet() {
-  NET.on = NET.host = NET.ready = false; delete ME.tunic; NET.peers.clear(); NET.dirty.clear(); NET.pending.clear(); NET.sent.clear(); NET.shadow.clear();
+  NET.on = NET.host = NET.ready = false; NET.ai = null; NET.aiT = 0; delete ME.tunic; NET.peers.clear(); NET.dirty.clear(); NET.pending.clear(); NET.sent.clear(); NET.shadow.clear();
   Object.assign(NET, { name: '', creative: false, n: 0, seq: 0, ev: [], ctx: null, acc: 0, idle: 0, snapT: 0, metaT: 0, lastS: '', lastMe: '', sleeping: null, queue: Promise.resolve() });
   p = ME; G.netMenu = false;
   closeChat(); $('#chatlog').textContent = '';
@@ -660,7 +682,7 @@ function netJoin(auth) {
       NET.host = m.hostId === NET.id; NET.peers.clear(); for (const d2 of m.peers) addPeer(d2);
       NET.on = true;
       startWorld(welcome, data, replay); if (!NET.ws) return;
-      if (NET.host) spawnInitialMobs(); else { mobs.length = 0; voidPending = compassPending = null; }
+      if (NET.host) { spawnInitialMobs(); startBlocklandAI(); } else { mobs.length = 0; voidPending = compassPending = null; }
       lightWorld(); NET.ready = true;
       loading = false; $('#loading').classList.add('hidden'); resume();
       if (NET.host) sendSnapshot();
@@ -744,6 +766,7 @@ function drawPeers(ox, oy) {
     g.tunic = TUNICS[a.slot];
     p = g; try { drawPlayer(ox, oy); } finally { p = ME; }
   }
+  if (NET.ai && NET.ai.seen && !NET.ai.dead) { const g = NET.ai.ghost; for (let i = 0; i < 4; i++) armor[i] = null; g.sel = ME.sel; inv[ME.sel] = null; g.tunic = ['#2a9d8f', '#f4d35e']; p = g; try { drawPlayer(ox, oy); } finally { p = ME; } }
   for (let i = 0; i < 4; i++) armor[i] = keep[i];
   inv[ME.sel] = held;
 }
@@ -764,5 +787,6 @@ function drawNames(ox, oy) {
     const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120);      // kept clear of the screen edges and hotbar
     ctx.strokeText(a.name, tx, ty); ctx.fillStyle = a.sleeping ? '#9ad0ff' : '#ffffff'; ctx.fillText(a.name, tx, ty);
   }
+  if (NET.ai && NET.ai.seen && canSee(NET.ai.ghost, ox, oy)) { const g = NET.ai.ghost, x = (g.x + g.w / 2) * T - ox, y = g.y * T - oy - T * .35; const tx = clamp(x, 70, cw - 70), ty = clamp(y, 60, ch - 120); ctx.strokeText('BlocklandAI', tx, ty); ctx.fillStyle = '#7ee7d8'; ctx.fillText('BlocklandAI', tx, ty); }
   ctx.restore();
 }
