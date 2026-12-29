@@ -531,100 +531,6 @@ RECIPES.push({ out: 'void_glass_shard', n: 1, in: { void_crystal: 1, coal: 1 }, 
 EFFECTS.core = { name: 'Core', dur: 1, col: '#5cffc0', aura: true, art: ['.##..##.', '#++##++#', '#++++++#', '#++++++#', '.#++++#.', '..#++#..', '...##...', '........'] };
 
 /* ---------- textures and icons ---------- */
-// pixel maps: one character per pixel, coloured by pal; '.' is empty
-function vgPix(g, rows, pal, k, outline) {
-  rows.forEach((row, y) => { for (let x = 0; x < 16; x++) {
-    let c = pal[row[x]];
-    if (!c && outline && [row[x - 1], row[x + 1], rows[y - 1] && rows[y - 1][x], rows[y + 1] && rows[y + 1][x]].some(n => pal[n])) c = '#14041c';
-    if (c) { g.fillStyle = c; g.fillRect(x * k, y * k, k, k); }
-  } });
-}
-const VG_WEED = [
-  '....w...........', '....p......w....', '.w..l......p....', '.p..lm.....l..w.', '.l.glm....lm..p.', '.lm.lmd.w.lmg.l.', '.lmglmd.p.lm.lm.', 'g.lm.lm.lglmdlm.',
-  '.glmdlmdl.lmdmd.', '..lmd.lmlglmdmdg', '.gdlmdlmdmlmdmd.', '..dlmmdmmdmmmdd.', '.dmmlddmpwdmlmmd', 'dmlddmmdppmddlmd', 'kdmmdkdmmddkmmdk', 'kkddkkkddkkkddkk'];
-const VG_CORRUPT = [
-  'llvllllrllllllvo', 'lmrvmmmvrmmmmvro', 'lmmrvmmdvmmmvrmo', 'lmmmrvdddddvrmmo', 'lmmmkkkkkkkkmmmo', 'rvvksssssssskmmo', 'lmksssekkessskmo', 'lmksssekkessskvr',
-  'lmksssekkessskmo', 'lmksssekkessskmo', 'lvvkppppppppkmmo', 'vrmmkkkkkkkkvmmo', 'lmmvrmdddddmrvmo', 'lmvrmmmvrmmmmrvo', 'lvrmmmvrmmmmmmro', 'oooooroooooooovo'];
-const VG_ICONS = {
-  void_crystal: [['................', '.......wh.......', '......whlm......', '......hhlm......', '......hwlm..hl..', '......hwlm.hlmm.', '..hl..hhlm.hlmd.', '.hlmm.hhlmhlmd..',
-    '.hlmd.hhlmhlmd..', '..hlmdhhlmlmd...', '..hlmdhllmmd....', '...hlmhlmmdd....', '....hlhlmdd.....', '...dddmmmdddd...', '....kkddddkk....', '................'],
-    { w: '#fff0ff', h: '#e0a8ff', l: '#b050f0', m: '#7a28c0', d: '#44106e', k: '#20083a' }],
-  void_glass_shard: [['................', '...........wh...', '..........whbh..', '.........wbaah..', '........hbwaah..', '.......hbwaaal..', '......hbwaaaal..', '.....hbaaaaaal..',
-    '....hbaaaawal...', '...hbaaaawaal...', '...haaaawaaal...', '..haaaaaaall....', '..haallll.......', '.hlll...........', '................', '................'],
-    { w: '#ffffff', h: '#eedcff', b: 'rgba(214,178,255,.9)', a: 'rgba(164,90,236,.65)', l: '#b88aee' }],
-  void_flesh: [['................', '................', '.....vvvv.......', '...vvsffvvv.....', '..vsffffffffv...', '.vsffrrfffffff..', '.vffrpprffsffff.', '.vffrpwrffssffr.',
-    '.fffrrrfffffffr.', '.rffffffssffffr.', '..rfssfffffrr...', '..rrffffrrrgg...', '...rrrrrr..ggg..', '............gggg', '............gg..', '................'],
-    { v: '#d8559c', s: '#f6b4da', f: '#9a2468', r: '#5c0a40', p: '#ff58ff', w: '#ffe0ff', g: '#ece4f4' }]
-};
-const vgMakeTextures = makeTextures;
-makeTextures = function () {
-  vgMakeTextures();
-  const tex = (key, fn) => {
-    const id = B[key.toUpperCase()], c = cv(16, 16), g = c.getContext('2d');
-    fn((x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, g, id); TEX[id] = c;
-  };
-  tex('void_glass', r => {      // same build as ordinary glass, tinted purple
-    r(0, 0, 16, 16, 'rgba(168,88,240,.2)');
-    for (const [x, y, w, h] of [[0, 0, 16, 1], [0, 15, 16, 1], [0, 0, 1, 16], [15, 0, 1, 16]]) r(x, y, w, h, 'rgba(232,212,255,.92)');
-    for (const [x, y, w, h] of [[1, 1, 14, 1], [1, 14, 14, 1], [1, 1, 1, 14], [14, 1, 1, 14]]) r(x, y, w, h, 'rgba(172,112,238,.45)');
-    for (let i = 0; i < 5; i++) r(3 + i, 8 - i, 1, 1, 'rgba(255,255,255,.85)');
-    for (let i = 0; i < 2; i++) r(3 + i, 11 - i, 1, 1, 'rgba(255,255,255,.55)');
-    for (let i = 0; i < 4; i++) r(9 + i, 12 - i, 1, 1, 'rgba(255,255,255,.5)');
-    r(2, 2, 2, 1, '#ffffff'); r(2, 3, 1, 1, '#ffffff'); r(12, 13, 2, 1, 'rgba(255,255,255,.7)'); r(13, 12, 1, 1, 'rgba(255,255,255,.7)');
-  });
-  tex('voidweed', (r, g) => vgPix(g, VG_WEED, { k: '#12001c', d: '#3a0e5e', m: '#6a24a8', l: '#a858e8', w: '#ffe0ff', p: '#ff58ff', g: '#d8ccf0' }, 1));
-  tex('void_flesh_block', (r, g, id) => {
-    ARTX.blot(g, id, '#7a2060', [.6, .85, 1.1, 1.35], 4, 1.8);
-    for (let x = 0; x < 16; x++) { r(x, 4 + Math.round(Math.sin(x * .8) * 2), 1, 1, '#c04a9a'); r(x, 11 + Math.round(Math.cos(x * .7) * 2), 1, 1, '#300828'); }
-  });
-  tex('void_teleporter', r => {
-    r(0, 0, 16, 16, '#14022a'); r(1, 1, 14, 14, '#5a1a90'); r(3, 3, 10, 10, '#1c0630'); r(4, 4, 8, 8, '#a030e0'); r(6, 6, 4, 4, '#ff9aff'); r(7, 7, 2, 2, '#ffffff');
-    for (const [x, y] of [[1, 1], [13, 1], [1, 13], [13, 13]]) r(x, y, 2, 2, '#8abcf0');
-  });
-  tex('corrupted_void_block', (r, g) => vgPix(g, VG_CORRUPT, { o: '#12021a', d: '#2a0838', m: '#44105a', l: '#7a2c9c', r: '#8a0e52', v: '#e0287c', k: '#0a0010', s: '#ffd4e6', p: '#c87aa4', e: '#ff2a6a' }, 1));
-  tex('blockland_core', r => {
-    r(0, 0, 16, 16, '#2a0c48'); r(1, 1, 14, 14, '#7a28b0'); r(2, 2, 12, 12, '#14022a');
-    for (let y = 3; y < 13; y++) { const w = y < 8 ? (y - 2) * 2 : (13 - y) * 2; r(8 - w / 2, y, w, 1, '#5cffc0'); }
-    r(6, 6, 4, 4, '#d8fff0'); r(7, 7, 2, 2, '#ffffff');
-    for (const [x, y] of [[1, 1], [13, 1], [1, 13], [13, 13]]) r(x, y, 2, 2, '#f4cc34');
-  });
-};
-function vgReactorIcon(g) {      // full 32px detail: gold ring, four mythril prongs, a spiral of void around a white-hot core
-  const col = (x, y) => {
-    const dx = x - 15.5, dy = y - 15.5, r = Math.hypot(dx, dy), lit = dx + dy < 0;
-    const side = Math.min(Math.abs(dx), Math.abs(dy)), reach = Math.max(Math.abs(dx), Math.abs(dy));
-    if (side < 3 && reach > 9 && reach < 15) return reach > 12.5 ? (side < 1 ? '#ffd0ff' : '#c040ff') : side < 1 ? '#e8f6ff' : lit ? '#8abcf0' : '#4c7cb6';
-    if (r > 13) return null;
-    if (r > 9.5) {
-      if (Math.abs(Math.abs(dx) - Math.abs(dy)) < 1.5) return r > 11 ? '#c040ff' : '#ffd0ff';      // gems on the diagonals
-      return r > 11.5 ? (lit ? '#f4cc34' : '#a8741e') : lit ? '#fff3a6' : '#d8a028';
-    }
-    if (r > 8) return '#14022a';
-    if (r < 2) return '#ffffff';
-    if (r < 3.5) return '#ffd0ff';
-    const arm = Math.sin(Math.atan2(dy, dx) * 3 + r * 1.1);
-    return arm > .6 ? '#e27aff' : arm > 0 ? '#9a30d8' : arm > -.6 ? '#4a1480' : '#1c0630';
-  };
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const c = col(x, y) || ([col(x - 1, y), col(x + 1, y), col(x, y - 1), col(x, y + 1)].some(Boolean) && '#0a0212');
-    if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
-  }
-}
-const vgDrawIcon = drawItemIcon;
-drawItemIcon = function (g, k, it) {      // rects on a 16px grid, with a dark outline
-  if (k === 'void_reactor') { vgReactorIcon(g); return; }
-  if (k === 'void_compass') { vgCompassIcon(g); return; }
-  if (VG_ICONS[k]) { vgPix(g, ...VG_ICONS[k], 2, true); return; }
-  const shapes = {
-    void_scythe: [[2, 13, 2, 2, '#f4cc34'], [3, 11, 2, 2, '#5a3a40'], [5, 9, 2, 2, '#5a3a40'], [7, 7, 2, 2, '#5a3a40'], [9, 5, 2, 2, '#5a3a40'], [11, 3, 2, 2, '#f4cc34'],
-      [9, 1, 4, 2, '#e27aff'], [5, 2, 6, 2, '#a060e8'], [3, 3, 4, 2, '#7a28b0'], [2, 5, 2, 3, '#e27aff'], [13, 2, 2, 3, '#7a28b0']]
-  }[k];
-  if (!shapes) { vgDrawIcon(g, k, it); return; }
-  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
-  for (const [x, y, w, h] of shapes) { r(x - 1, y, w + 2, h, '#18060c'); r(x, y - 1, w, h + 2, '#18060c'); }
-  for (const s of shapes) r(...s);
-};
-
 /* ---------- placed machines: world index -> seconds until the next corruption ---------- */
 const vgCells = new Map(), vgFx = [];
 const vgTracked = id => id === B.VOID_TELEPORTER || id === B.CORRUPTED_VOID_BLOCK || id === B.BLOCKLAND_CORE || id === B.VOIDWEED;
@@ -798,29 +704,7 @@ function compassRestore() {
   spawnMob(c.type, c.x, c.y); Object.assign(mobs[mobs.length - 1], { hp: c.hp, alt: c.alt, tracked: true });
 }
 
-function vgCompassIcon(g, needle = true) {      // 32px: gold loop, mythril case with void gems, swirling dial
-  const col = (x, y) => {
-    const dx = x - 15.5, dy = y - 17.5, r = Math.hypot(dx, dy), lit = dx + dy < 0;
-    if (r > 13) { const h = Math.hypot(dx, y - 4); return h < 3.8 && h > 1.6 ? (x < 16 ? '#fff3a6' : '#d8a028') : null; }
-    if (r > 9.5) {
-      if (Math.min(Math.abs(dx), Math.abs(dy)) < 1) return r > 11 ? '#c040ff' : '#ffd0ff';
-      return r > 11.5 ? (lit ? '#8abcf0' : '#4c7cb6') : lit ? '#e8f6ff' : '#8abcf0';
-    }
-    if (r > 8.5) return '#14022a';
-    if (needle) {
-      if (r < 2) return r < 1 ? '#ffffff' : '#8a2be2';
-      const t = (dx - dy) * .707, u = (dx + dy) * .707;
-      if (Math.abs(u) < 2.6 * (1 - Math.abs(t) / 9)) return t > 0 ? (u < 0 ? '#ffd0ff' : '#ff58ff') : u < 0 ? '#e8e0f8' : '#9a90b8';
-    }
-    if (r > 6.5 && Math.abs(Math.abs(dx) - Math.abs(dy)) < 1) return '#9a6ad8';
-    return Math.sin(Math.atan2(dy, dx) * 2 + r * .9) > .4 ? '#3a1062' : '#1c0630';
-  };
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const c = col(x, y) || ([col(x - 1, y), col(x + 1, y), col(x, y - 1), col(x, y + 1)].some(Boolean) && '#0a0212');
-    if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
-  }
-}
-
+const vgCompassIcon = (g, needle = true) => ICONX.compass(g, needle);
 let compassFace = null;
 function compassHud() {      // bottom-right dial with a live needle; the needle spins when there is nothing to find
   if (!compassFace) { compassFace = cv(32, 32); vgCompassIcon(compassFace.getContext('2d'), false); }
@@ -915,134 +799,37 @@ function useMilk(it) {
   return true;
 }
 
-function paint32(g, fn) {      // per-pixel art with an automatic dark outline
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const c = fn(x, y) || ([fn(x - 1, y), fn(x + 1, y), fn(x, y - 1), fn(x, y + 1)].some(Boolean) && '#0a0212');
-    if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
-  }
-}
-const ART32 = {
-  blockland_core(x, y) {
-    const dx = x - 15.5, dy = y - 15.5, a = Math.abs(dx), b = Math.abs(dy), d = a + b, e = Math.max(a, b), lit = dx + dy < 0;
-    if (e > 10 && a > 9 && b > 9) return e > 14 ? '#7a5410' : lit ? '#fff3a6' : '#d8a028';
-    if (e > 13) return e > 15 ? '#0a0214' : lit ? '#8a4ac8' : '#3a1062';
-    if (d < 4) return '#ffffff';
-    if (d < 12) return Math.abs(d - 8) < .6 || a < .6 ? '#e8fff8' : dy < 0 ? (dx < 0 ? '#a8ffe4' : '#5cffc0') : dx < 0 ? '#2fd89a' : '#14906a';
-    if (d < 14) return '#04120e';
-    return a < 1 || b < 1 ? '#5cffc0' : (x + y) % 7 === 0 ? '#3a1062' : '#14022a';
-  },
-  void_teleporter(x, y) {
-    const dx = x - 15.5, dy = y - 15.5, r = Math.hypot(dx, dy), e = Math.max(Math.abs(dx), Math.abs(dy)), lit = dx + dy < 0;
-    if (Math.abs(dx) > 10 && Math.abs(dy) > 10) return r > 19 ? '#7a28b0' : '#ff9aff';
-    if (r > 14) return e > 14.5 ? (lit ? '#e8f6ff' : '#4c7cb6') : '#8abcf0';
-    if (r > 12) return '#0a0214';
-    if (r < 3) return '#ffffff';
-    const s = Math.sin(Math.atan2(dy, dx) * 3 - r * .8);
-    return r < 5 ? '#ffd0ff' : s > .6 ? '#e27aff' : s > 0 ? '#9a30d8' : s > -.6 ? '#4a1480' : '#1c0630';
-  },
-  voidite_reactor(x, y) {
-    const dx = x - 15.5, a = Math.abs(dx), d = a * 1.6 + Math.abs(y - 15.5);
-    if (y < 2 || y > 29) return a < 4 ? '#f4cc34' : null;
-    if (y < 8 || y > 23) { if (a > 12) return null; return y === 7 || y === 24 ? '#f4cc34' : dx < -6 ? '#e8f6ff' : dx < 5 ? '#8abcf0' : '#4c7cb6'; }
-    if (a > 12) return null;
-    if (a > 9) return dx < 0 ? '#8abcf0' : '#4c7cb6';
-    if (d < 4) return '#ffffff';
-    if (d < 9) return dx < 0 ? '#ff9aff' : '#b838e8';
-    if (Math.abs(a - 6 - Math.sin(y * 1.3) * 1.5) < .7) return '#d060ff';
-    return dx < -6 ? '#5a2a92' : '#1c0630';
-  },
-  abyssal_core(x, y) {
-    const dx = x - 15.5, dy = y - 15.5, r = Math.hypot(dx, dy), t = Math.atan2(dy, dx), edge = 10 + 5.5 * Math.pow(Math.abs(Math.cos(t * 2)), 8);
-    if (r > edge) return null;
-    if (r < 2) return '#ffffff';
-    if (r < 4.5) return '#ff9aff';
-    if (r < 6.5) return '#a020d0';
-    if (r < 8) return '#0a0212';
-    if (Math.sin(t * 6 + r * .7) > .9) return '#e060ff';
-    return dx + dy < -5 ? '#6a5c8c' : dx + dy < 5 ? '#423858' : '#282038';
-  },
-  knowledge_book(x, y) {
-    if (x >= 20 && x <= 22 && y >= 27 && y <= 31 && !(y === 31 && x === 21)) return '#d82a4a';
-    if (x < 5 || x > 27 || y < 2 || y > 28) return null;
-    if (y > 25 && x > 8) return y === 28 ? '#3a0e52' : y === 27 ? '#c8c0a8' : '#f4f1e2';
-    if (x > 24) return x === 27 ? '#3a0e52' : x === 26 ? '#c8c0a8' : '#f4f1e2';
-    if (x < 9) return y % 7 === 3 ? '#f4cc34' : x === 5 ? '#6a2a8a' : '#3a0e52';
-    if ((x < 12 || x > 21) && (y < 5 || y > 22)) return '#f4cc34';
-    const a = Math.abs(x - 16.5), b = Math.abs(y - 13.5), d = a + b * 1.5;
-    if (a < 1 && b < 2) return '#12001c';
-    if (d < 4) return '#ff9aff';
-    if (d < 6) return '#2a0848';
-    if (d < 9) return '#f4cc34';
-    return x === 9 || y === 2 ? '#8a3aa8' : '#5a1e7a';
-  }
-};
-function palmSaplingArt(g) {
-  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  r(8, 30, 16, 2, '#d8c878'); r(11, 25, 10, 5, '#6a4420'); r(12, 25, 5, 2, '#a87a44');
-  for (let y = 13; y < 26; y += 3) { r(14, y, 4, 3, '#9a7a4a'); r(14, y, 1, 3, '#c8a868'); r(14, y + 2, 4, 1, '#6a4a24'); }
-  for (const [ex, ey, cx, cy] of [[1, 17, 5, 6], [31, 17, 27, 6], [4, 6, 11, 4], [28, 6, 21, 4], [17, 1, 14, 5]]) for (let t = 0; t <= 1; t += .07) {
-    const q = 1 - t, x = Math.round(q * q * 16 + 2 * q * t * cx + t * t * ex), y = Math.round(q * q * 13 + 2 * q * t * cy + t * t * ey);
-    r(x, y, 2, 4 - (t * 3 | 0), '#2f7a24'); r(x, y, 2, 1, '#8ad850'); r(x, y + 1, 2, 1, '#4fa83a');
-  }
-}
-function chestArt(g, col, side) {      // side: 0 single, 1 left half, 2 right half
-  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, m = ARTX.mul;
-  const x0 = side === 2 ? 0 : 1, w = (side === 1 ? 16 : 15) - x0;
-  r(0, 0, 16, 16, m(col, .3)); r(x0, 1, w, 14, col);
-  for (let x = 3; x < 16; x += 4) r(x, 1, 1, 14, m(col, .75));
-  for (const [y, f] of [[1, 1.35], [6, .7], [7, .3], [8, 1.3], [14, .65]]) r(x0, y, w, 1, m(col, f));
-  for (const x of [side !== 2 && 1, side !== 1 && 13]) if (x) { r(x, 1, 2, 14, '#8c9198'); r(x, 1, 1, 14, '#d0d5dc'); r(x, 7, 2, 1, '#4a4e56'); }
-  const lx = [6, 14, 0][side], lw = side ? 2 : 4;
-  r(lx, 5, lw, 5, '#d8a028'); r(lx, 5, lw, 1, '#fff3a6'); r(side ? (side === 1 ? 15 : 0) : 7, 7, side ? 1 : 2, 2, '#2a1c08');
-}
-function saplingArt(g, s) {
-  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, m = ARTX.mul;
-  const trunk = { spruce: '#4a3526', jungle: '#6e5428', swamp: '#5a3d33' }[s.w];
-  r(7, 8, 2, 8, trunk); r(5, 15, 6, 1, m(trunk, .7));
-  if (s.w === 'spruce') for (const [y, w] of [[1, 2], [3, 4], [5, 6], [7, 4], [9, 8], [11, 10]]) { r(8 - w / 2, y, w, 2, s.col); r(8 - w / 2, y, w / 2, 1, m(s.col, 1.5)); }
-  else for (const [x, y, w] of s.w === 'jungle' ? [[5, 1, 6], [1, 5, 6], [9, 6, 6], [2, 10, 5]] : [[3, 3, 10], [1, 6, 6], [9, 6, 6]]) { r(x, y, w, 3, s.col); r(x + 1, y - 1, w - 2, 1, s.col); r(x + 1, y, w - 3, 1, m(s.col, 1.45)); r(x, y + 2, w, 1, m(s.col, .65)); }
-  if (s.w === 'swamp') { r(5, 12, 1, 3, trunk); r(10, 12, 1, 3, trunk); r(6, 11, 4, 1, trunk); }
-}
 const moreTextures = makeTextures;
 makeTextures = function () {
   moreTextures();
-  const tex = (n, fn) => { const c = cv(n, n); fn(c.getContext('2d')); return c; };
-  for (const k of ['blockland_core', 'void_teleporter']) TEX[B[k.toUpperCase()]] = tex(32, g => paint32(g, ART32[k]));
-  TEX[B.PALM_SAPLING] = tex(32, palmSaplingArt);
-  for (const [id, col] of CHESTWOOD) { CHESTTEX[id] = [0, 1, 2].map(side => tex(16, g => chestArt(g, col, side))); TEX[id] = CHESTTEX[id][0]; }
-  for (const id in SAP) TEX[id] = tex(16, g => saplingArt(g, SAP[id]));
-};
-const moreIcons = drawItemIcon;
-drawItemIcon = function (g, k, it) {
-  if (ART32[k]) paint32(g, ART32[k]);
-  else if (k === 'milk_bucket') { moreIcons(g, 'bucket', it); g.fillStyle = '#ffffff'; g.fillRect(6, 10, 20, 2); g.fillRect(8, 12, 16, 2); g.fillStyle = '#d8dce8'; g.fillRect(18, 12, 6, 2); }
-  else moreIcons(g, k, it);
+  for (const [id, col] of CHESTWOOD) { CHESTTEX[id] = [0, 1, 2].map(side => ARTX.chest(col, side)); TEX[id] = CHESTTEX[id][0]; }
 };
 
 /* ---------- trapdoor art ---------- */
 const TRAPTEX = {};
 const trapTex = (i, id) => { const t = TRAPTEX[BLOCKS[id].wood], bits = flv[i]; return TRAPDOOR[id] === 2 ? (bits & TD_RIGHT ? t.right : t.left) : bits & TD_TOP ? t.top : t.bottom; };
 function makeTrapdoorArt() {
-  const { mul } = ARTX;
-  for (const [w, , col, planks] of DOORWOODS) {
-    const paint = fn => { const c = cv(16, 16), g = c.getContext('2d'); fn(g, (x, y, wd, h, color) => { g.fillStyle = color; g.fillRect(x, y, wd, h); }); return c; };
-    const slab = y0 => paint((g, r) => {      // seen edge-on: a 3-pixel board with iron bands
-      r(0, y0, 16, 3, col); r(0, y0, 16, 1, mul(col, 1.35)); r(0, y0 + 2, 16, 1, mul(col, .55));
-      for (const x of [5, 10]) r(x, y0 + 1, 1, 2, mul(col, .6));
-      for (const x of [1, 13]) { r(x, y0, 2, 3, '#4a4e56'); r(x, y0, 2, 1, '#d4d8de'); }
+  const IRON = ['#3e424c', '#7c828c', '#a8aeb8', '#e0e4ea'];
+  for (const [w, , , planks] of DOORWOODS) {
+    const c = ARTX.WOOD[w], paint = fn => { const g = new ARTX.Pix(); fn(g); return g.canvas(); };
+    const slab = y0 => paint(g => {      // seen edge-on: a board with iron bands
+      g.r(0, y0, 32, 6, c[2]).r(0, y0, 32, 1, c[4]).r(0, y0 + 1, 32, 1, c[3]).r(0, y0 + 4, 32, 1, c[1]).r(0, y0 + 5, 32, 1, c[0]);
+      for (const x of [10, 21]) g.r(x, y0 + 1, 1, 5, c[0]).r(x + 1, y0 + 1, 1, 4, c[3]);
+      for (const x of [2, 26]) g.r(x, y0, 4, 6, IRON[1]).r(x, y0, 4, 1, IRON[3]).r(x, y0 + 5, 4, 1, IRON[0]).r(x + 1, y0 + 2, 2, 2, IRON[3]);
     });
-    const side = x0 => paint((g, r) => {      // swung open: the same board standing against one side
-      r(x0, 0, 3, 16, col); r(x0, 0, 1, 16, mul(col, 1.35)); r(x0 + 2, 0, 1, 16, mul(col, .55));
-      for (const y of [5, 10]) r(x0, y, 3, 1, mul(col, .6));
-      for (const y of [1, 13]) { r(x0, y, 3, 2, '#4a4e56'); r(x0, y, 1, 2, '#d4d8de'); }
+    const side = x0 => paint(g => {      // swung open: the same board standing against one side
+      g.r(x0, 0, 6, 32, c[2]).r(x0, 0, 1, 32, c[4]).r(x0 + 1, 0, 1, 32, c[3]).r(x0 + 4, 0, 1, 32, c[1]).r(x0 + 5, 0, 1, 32, c[0]);
+      for (const y of [10, 21]) g.r(x0 + 1, y, 5, 1, c[0]).r(x0 + 1, y + 1, 4, 1, c[3]);
+      for (const y of [2, 26]) g.r(x0, y, 6, 4, IRON[1]).r(x0, y, 1, 4, IRON[3]).r(x0 + 5, y, 1, 4, IRON[0]).r(x0 + 2, y + 1, 2, 2, IRON[3]);
     });
-    const face = paint((g, r) => {      // the hatch seen from above, for the inventory
-      g.drawImage(TEX[B[planks.toUpperCase()]], 0, 0);
-      r(0, 0, 16, 2, mul(col, .65)); r(0, 14, 16, 2, mul(col, .65)); r(0, 0, 2, 16, mul(col, .65)); r(14, 0, 2, 16, mul(col, .65)); r(7, 2, 2, 12, mul(col, .65)); r(2, 7, 12, 2, mul(col, .65));
-      for (const [x, y] of [[3, 3], [10, 3], [3, 10], [10, 10]]) { g.clearRect(x, y, 3, 3); r(x, y + 3, 3, 1, mul(col, 1.3)); }
-      r(0, 0, 16, 1, mul(col, 1.3)); for (const x of [3, 11]) r(x, 14, 2, 2, '#c9ced4');
-    });
-    const t = TRAPTEX[w] = { top: slab(0), bottom: slab(13), left: side(0), right: side(13), face };
+    const face = cv(32, 32), g = face.getContext('2d');      // the hatch seen from above, for the inventory
+    const r = (x, y, wd, h, col) => { g.fillStyle = col; g.fillRect(x, y, wd, h); };
+    g.drawImage(TEX[B[planks.toUpperCase()]], 0, 0);
+    for (const [x, y, wd, h] of [[0, 0, 32, 4], [0, 28, 32, 4], [0, 4, 4, 24], [28, 4, 4, 24], [14, 4, 4, 24], [4, 14, 24, 4]]) r(x, y, wd, h, c[1]);
+    for (const [x, y] of [[6, 6], [20, 6], [6, 20], [20, 20]]) { g.clearRect(x, y, 6, 6); r(x, y - 1, 6, 1, c[0]); r(x - 1, y, 1, 6, c[0]); r(x, y + 6, 6, 1, c[3]); r(x + 6, y, 1, 6, c[3]); }
+    r(0, 0, 32, 1, c[4]); r(0, 0, 1, 32, c[3]); r(0, 31, 32, 1, c[0]); r(31, 0, 1, 32, c[0]);
+    for (const x of [6, 22]) { r(x, 27, 4, 5, IRON[1]); r(x, 27, 4, 1, IRON[3]); r(x + 1, 29, 2, 2, IRON[3]); }
+    const t = TRAPTEX[w] = { top: slab(0), bottom: slab(26), left: side(0), right: side(26), face };
     TEX[TRAPIDS[w].shut] = t.bottom; TEX[TRAPIDS[w].open] = t.left;
   }
 }

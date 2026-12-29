@@ -1075,7 +1075,8 @@ function render() {
         let hh = 1;
         if (upid !== id && !WET[upid]) hh = lv >= 8 ? .9 : Math.max(.14, lv / 8 * .8 + .06);
         const dh = Math.round(T * hh);
-        ctx.drawImage(grey ? TEX_GREY : TEX[id], 0, 16 * (1 - hh), 16, 16 * hh, sx, sy + T - dh, T, dh);
+        const tex = grey ? TEX_GREY : TEX[id];
+        ctx.drawImage(tex, 0, tex.height * (1 - hh), tex.width, tex.height * hh, sx, sy + T - dh, T, dh);
         if (id === B.WATER && upid === 0) { ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(sx, sy + T - dh, T, 2); }
         continue;
       }
