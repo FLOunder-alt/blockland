@@ -730,8 +730,8 @@ Object.assign(MOBDEF, {
   cow: { w: 1, h: 1.1, hp: 8, c: '#6a4530', c2: '#eee', drop: [['beef_raw', 1, 2], ['leather', 0, 2]] },
   sheep: { w: .9, h: 1, hp: 7, c: '#ececec', c2: '#c9a88a', drop: [['wool', 1, 2], ['mutton_raw', 1, 2]] },
   camel: { w: 1.2, h: 1.6, hp: 10, c: '#c9a063', c2: '#a8834c', drop: [['camel_meat_raw', 1, 3]] },
-  mooshroom: { w: 1, h: 1.1, hp: 8, c: '#b02a24', c2: '#f2efe6', drop: [['beef_raw', 1, 2], ['leather', 0, 2], ['red_mushroom', 1, 2]] },
-  brown_mooshroom: { w: 1, h: 1.1, hp: 8, c: '#9a6a44', c2: '#f2e8d4', drop: [['beef_raw', 1, 2], ['leather', 0, 2], ['brown_mushroom', 1, 2]] },
+  mooshroom: { w: 1, h: 1.1, hp: 8, c: '#7a4a58', c2: '#f2efe6', drop: [['beef_raw', 1, 2], ['leather', 0, 2], ['red_mushroom', 1, 2]] },
+  brown_mooshroom: { w: 1, h: 1.1, hp: 8, c: '#8f7f55', c2: '#f2e8d4', drop: [['beef_raw', 1, 2], ['leather', 0, 2], ['brown_mushroom', 1, 2]] },
   penguin: { w: .5, h: .8, hp: 4, c: '#22252e', drop: [['fish_raw', 1, 2]] },
   frog: { w: .5, h: .4, hp: 2, c: '#4fbf3a', drop: [['frog_leg', 1, 2]] },
   slime: { w: .9, h: .8, hp: 10, ai: 'hop', dmg: 2, spd: 3, c: '#5fd06a', drop: [['slime_ball', 1, 3]] },
@@ -770,7 +770,7 @@ MOBDEF.fungal_slime = Object.assign({}, MOBDEF.slime, { base: 'slime', c: '#a868
 HOSTILE.scorpion = HOSTILE.fungal_slime = 1;
 MOBDEF.crab = { w: .7, h: .4, hp: 4, c: '#d8503a', drop: [['crab_raw', 1, 1]] };
 // Biome variants: they act like `base`, with its art recoloured (pal) plus biome gear. Forest uses the originals.
-const ZOMB_C = ['#5b9446', '#3f6a30', '#4a7d38', '#2c8fb4', '#1d6a88', '#3a3a8a', '#2a2a68'],
+const ZOMB_C = ['#5b9446', '#3f6a30', '#4a7d38', '#8a5a3a', '#5e3a26', '#5a5a4a', '#42423a'],
   SKEL_C = ['#e6e6da', '#aeaea0', '#ececdf', '#d02020'], CREEP_C = ['#4cae4a', '#2c8a2e', '#74d06a'];
 function variant(biome, base, from, to) {
   const k = biome + '_' + base, pal = {};

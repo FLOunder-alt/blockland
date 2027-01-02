@@ -247,49 +247,144 @@ function voidZoom() {
   T += Math.sign(Math.round(base * z) - T);
 }
 
+/* the Void Guardian: a floating suit of void-plate with a ragged cloak, a lit core and a greatblade */
+function guardCloak(i) {      // one torn strip, hung from the middle of its top edge
+  return CRIT.spr('cloak' + i, -6, -1, 11.5, 35, a => {
+    const c = i % 2 ? '#1a0b2a' : '#2c1446';
+    a.poly([[-4, 0], [4, 0], [2, 29 - (i % 2) * 6], [-1, 23], [-5, 32 - (i % 3) * 4]], c);
+    a.line(-.5, 3, -2, 23 - (i % 2) * 4, ARTX.sh(c, .16), .5, { over: true });
+    a.line(2.5, 2, 1, 20, ARTX.sh(c, -.35), .5, { over: true });
+  });
+}
+function guardWisp(i) {      // the plates that trail below it instead of legs
+  const s = 7 - i;
+  return CRIT.spr('wisp' + i, -5, -1, 10, 6, a => a.poly([[-s / 2 - .5, 1.5], [0, -.5], [s / 2 + .5, 1.5], [0, 4]], i % 2 ? '#33194c' : '#1e0e32'));
+}
+function guardFist() {
+  return CRIT.spr('fist', -4, -1, 8, 10, a => {
+    for (const x of [-2.5, -.5, 1.5]) a.box(x, 4.5, 1.5, 3.5, '#1e0e32', { r: .5 });
+    a.box(-3, 0, 6, 6, '#24123a', { r: 1.5, cast: true });
+    a.rect(-2.5, 2, 5, 1, '#9a6ad8'); a.dot(0, 2, '#ff9aff');
+  });
+}
+function guardTorso() {
+  return CRIT.spr('torso', -11, -38, 22, 23, a => {
+    const ar = '#2a1540', arL = '#4a2870', arD = '#160a26', trim = '#9a6ad8';
+    a.poly([[-10, -37], [10, -37], [7, -25], [4, -16], [-4, -16], [-7, -25]], ar);
+    a.poly([[-10, -37], [10, -37], [8, -34], [-8, -34]], arL, { cast: true });
+    a.line(-7, -32, -5, -25, arD, 1.5, { over: true }); a.line(6, -32, 4.5, -25, arL, 1.5, { over: true });
+    a.rect(-6, -23, 12, 1.5, trim); a.rect(-4, -20, 8, 1, trim); a.rect(-3, -18, 6, .5, arD);
+    a.poly([[0, -35], [7, -28], [0, -21], [-7, -28]], trim, { cast: true });      // the socket that holds the core
+    a.poly([[0, -34], [6, -28], [0, -22], [-6, -28]], '#05010a', { flat: true });
+    for (const [x, y] of [[-8.5, -35.5], [8, -35.5], [-4, -17], [3.5, -17]]) a.dot(x, y, '#d8b8ff');      // rivets
+  });
+}
+function guardCore() {
+  return CRIT.spr('core', -5, -33, 10, 10, a => {
+    a.poly([[0, -32], [4, -28], [0, -24], [-4, -28]], '#ff58ff', { flat: true });
+    a.poly([[0, -30.5], [2.5, -28], [0, -25.5], [-2.5, -28]], '#ffb0ff', { flat: true });
+    a.rect(-1, -29, 2, 2, '#ffffff');
+  }, false);
+}
+function guardShoulder(s) {      // pauldron with its spike: s = -1 far side, 1 near
+  return CRIT.spr('shoulder' + s, s < 0 ? -19 : 4, -48, 15, 20, a => {
+    a.poly([[s * 10, -38], [s * 16, -47], [s * 14, -37]], '#9a6ad8');
+    a.poly([[s * 14, -43], [s * 16, -47], [s * 15, -42]], '#ff8aff', { flat: true });
+    a.poly([[s * 6, -39], [s * 15, -38], [s * 17, -30], [s * 8, -32]], s < 0 ? '#2a1540' : '#4a2870', { cast: true });
+    a.poly([[s * 8, -32], [s * 17, -30], [s * 16, -32], [s * 9, -34]], '#9a6ad8', { flat: true });
+    a.dot(s * 11, -36, '#d8b8ff'); a.dot(s * 13.5, -35.5, '#d8b8ff');
+  });
+}
+function guardHorn(s) {
+  return CRIT.spr('horn' + s, s < 0 ? -12 : 2, -58, 10, 13, a => {
+    a.poly([[s * 3, -47], [s * 4, -46], [s * 10, -49], [s * 11, -57], [s * 7, -51], [s * 3, -48]], '#d8ccf0');
+    a.poly([[s * 9.8, -51.5], [s * 11, -57], [s * 8.4, -52.4]], '#7a5aa8', { over: true });
+    a.line(s * 5, -48, s * 9, -50, '#9a88c0', .5, { over: true });
+  });
+}
+function guardHelm() {
+  return CRIT.spr('helm', -7, -49, 14, 13, a => {
+    a.box(-6, -48, 12, 11, '#2a1540', { r: 2 });
+    a.box(-6, -48, 12, 2.5, '#4a2870', { r: 1.5 });
+    a.line(-5.5, -44, 5.5, -44, '#9a6ad8', .5, { over: true });
+    a.rect(-4, -43, 10, 4, '#05010a');
+    a.rect(-2, -42, 2.5, 2, '#ff58ff'); a.rect(3, -42, 2.5, 2, '#ff58ff');
+    a.dot(-1.5, -42, '#ffffff'); a.dot(3.5, -42, '#ffffff');
+    for (let i = -2; i < 5; i += 2) a.rect(i, -39, 1, 2, '#9a6ad8');
+    a.box(-7, -44, 2, 5, '#4a2870', { r: .5, cast: true });      // cheek plate
+  });
+}
+function guardCrest() {
+  return CRIT.spr('crest', -3, -56, 6, 10, a => {
+    a.poly([[0, -55], [2.5, -50], [0, -47], [-2.5, -50]], '#ff58ff');
+    a.rect(-.5, -53, 1, 2, '#ffffff');
+  });
+}
+function guardBlade() {      // origin at the grip
+  return CRIT.spr('blade', -7, -36, 14, 51, a => {
+    a.rect(-1, -2, 2, 14, '#3a3040'); for (let y = 6; y < 11; y += 1.5) a.rect(-1, y, 2, .5, '#6a5a78');
+    a.box(-1.5, 11, 3, 3, '#ff58ff', { r: 1 });
+    a.poly([[-4, -3], [4, -3], [5, -26], [0, -35], [-5, -26]], '#5a2a92');
+    a.poly([[0, -3], [4, -3], [5, -26], [0, -35]], '#a060e8', { over: true });
+    a.rect(-.5, -30, 1, 26, '#f0d8ff');
+    for (const y of [-22, -16, -10]) { a.dot(-2.5, y, '#e0a0ff'); a.dot(-2.5, y + .5, '#e0a0ff'); a.dot(-2, y + 1, '#e0a0ff'); }      // runes
+    a.box(-6, -4, 12, 2, '#9a6ad8', { r: .5 });
+    a.box(-3.5, 0, 7, 6, '#4a2870', { r: 1.5, cast: true });      // the gauntlet that holds it
+    a.rect(-2.5, 2, 5, .5, '#160a26'); a.rect(-2.5, 4, 5, .5, '#160a26');
+  });
+}
+function guardShard(i) {
+  return CRIT.spr('shard' + i, -2, -3.5, 4, 7, a => { a.poly([[0, -3], [1.5, 0], [0, 3], [-1.5, 0]], i ? '#9a6ad8' : '#ff58ff'); a.dot(-.5, -1.5, '#ffffff'); });
+}
 function mGuardian(e) {      // drawn on the same 16px grid as other mobs
-  const t = G.time, dash = e.dash <= 0, ar = '#2a1540', arL = '#4a2870', arD = '#160a26', trim = '#9a6ad8', glow = '#ff58ff';
+  const t = G.time, dash = e.dash <= 0, bob = Math.sin(t * 3) * 1.5;
   ctx.translate(0, Math.sin(t * 2.5) * 1.5); if (dash) ctx.rotate(.25);
-  for (let i = 0; i < 5; i++) { const x = -14 + i * 5, w = Math.sin(t * 4 + i) * 2; Pg(i % 2 ? '#14081f' : '#24103a', [[x, -33], [x + 8, -33], [x + 6 + w, -4 - (i % 2) * 6], [x + 3 + w, -10], [x - 1 + w, -1 - (i % 3) * 4]]); }
-  for (let i = 0; i < 7; i++) { const s = 7 - i; R(Math.sin(t * 5 + i * .8) * i * .6 - s / 2, -17 + i * 2.5, s, 3, i % 2 ? ar : arD); }
-  Bx(-19, -23 - Math.sin(t * 3) * 1.5, 6, 7, arD); R(-18, -21 - Math.sin(t * 3) * 1.5, 4, 1, trim);
-  Pg(ar, [[-10, -37], [10, -37], [7, -25], [4, -16], [-4, -16], [-7, -25]]); Pg(arL, [[-10, -37], [10, -37], [8, -34], [-8, -34]]);
-  R(-6, -23, 12, 1.5, trim); R(-4, -20, 8, 1, trim); R(-7, -32, 2, 7, arD); R(5, -32, 2, 7, arL);
-  Pg('#05010a', [[0, -34], [6, -28], [0, -22], [-6, -28]]);
-  ctx.globalAlpha = .7 + Math.sin(t * 6) * .3; Pg(glow, [[0, -32], [4, -28], [0, -24], [-4, -28]]); ctx.globalAlpha = 1; R(-1, -29, 2, 2, '#ffffff');
-  for (const s of [-1, 1]) {
-    Pg(s < 0 ? ar : arL, [[s * 6, -39], [s * 15, -38], [s * 17, -30], [s * 8, -32]]); Pg(trim, [[s * 8, -32], [s * 17, -30], [s * 16, -32], [s * 9, -34]]);
-    Pg(trim, [[s * 10, -38], [s * 16, -47], [s * 14, -37]]); Pg(glow, [[s * 14, -43], [s * 16, -47], [s * 15, -42]]);
-    Pg('#d8ccf0', [[s * 4, -46], [s * 10, -49], [s * 11, -57], [s * 7, -51], [s * 3, -48]]);
-  }
-  Bx(-6, -48, 12, 11, ar); R(-6, -48, 12, 2, arL); R(-4, -43, 10, 4, '#05010a'); R(-2, -42, 2.5, 2, glow); R(3, -42, 2.5, 2, glow);
-  for (let i = -2; i < 5; i += 2) R(i, -39, 1, 2, trim);
-  Pg(glow, [[0, -55], [2.5, -50], [0, -47], [-2.5, -50]]); R(-.5, -53, 1, 2, '#ffffff');
-  ctx.save(); ctx.translate(15, -23 + Math.sin(t * 3) * 1.5); ctx.rotate(dash ? 1.3 : .22);      // greatblade
-  R(-1, -2, 2, 14, '#3a3040'); R(-1.5, 11, 3, 3, glow);
-  Pg('#5a2a92', [[-4, -3], [4, -3], [5, -26], [0, -35], [-5, -26]]); Pg('#a060e8', [[0, -3], [4, -3], [5, -26], [0, -35]]); R(-.5, -30, 1, 26, '#f0d8ff');
-  R(-6, -4, 12, 2, trim); Bx(-3.5, 0, 7, 6, arL); ctx.restore();
-  for (let i = 0; i < 5; i++) { const a = t * 1.6 + i * 1.256, x = Math.cos(a) * 22, y = -28 + Math.sin(a) * 8; Pg(i % 2 ? trim : glow, [[x, y - 3], [x + 1.5, y], [x, y + 3], [x - 1.5, y]]); }
+  for (let i = 0; i < 5; i++) CRIT.put(guardCloak(i), -10 + i * 5, -33, -Math.sin(t * 4 + i) * .07);
+  for (let i = 0; i < 7; i++) CRIT.put(guardWisp(i), Math.sin(t * 5 + i * .8) * i * .6, -17 + i * 2.5);
+  CRIT.put(guardFist(), -16, -23 - bob);
+  CRIT.put(guardTorso());
+  ctx.globalAlpha = .7 + Math.sin(t * 6) * .3; CRIT.put(guardCore()); ctx.globalAlpha = 1;
+  for (const s of [-1, 1]) { CRIT.put(guardShoulder(s)); CRIT.put(guardHorn(s)); }
+  CRIT.put(guardHelm());
+  CRIT.put(guardCrest());
+  CRIT.put(guardBlade(), 15, -23 + bob, dash ? 1.3 : .22);
+  for (let i = 0; i < 5; i++) { const a = t * 1.6 + i * 1.256; CRIT.put(guardShard(i % 2), Math.cos(a) * 22, -28 + Math.sin(a) * 8); }
 }
 
+/* voidlings: one big eye on ribbed wings */
+function voidWing(s) {
+  return CRIT.spr('wing' + s, s < 0 ? -19 : 1, -13, 18, 20, a => {
+    a.poly([[s * 3, -2], [s * 9, -9.2], [s * 17, -7], [s * 14, -.8], [s * 12.5, -2], [s * 10, 3], [s * 7.5, .5], [s * 3, 3]], s < 0 ? '#3a1062' : '#52208a');
+    a.line(s * 3, -2, s * 9, -9.2, '#b070e8', 1); a.line(s * 9, -9.2, s * 17, -7, '#b070e8', 1);
+    a.line(s * 9, -9.2, s * 10, 2.5, '#8a48c8'); a.line(s * 9, -9.2, s * 14, -1, '#8a48c8');
+    a.rect(s * 9 - .5, -11.2, 1, 2, '#f0e8ff');
+  });
+}
+function voidlingBody(open) {
+  return CRIT.spr('body' + open, -8, -12, 16, 19, a => {
+    a.poly([[-4, -3], [-7, -10], [-1, -5]], '#d8ccf0'); a.poly([[1, -5], [4.5, -11], [4.5, -3]], '#f0e8ff');      // horns
+    a.oval(0, 0, 6.2, 5.6, '#26093f', { cast: true });
+    a.oval(-.4, -.5, 5, 4.4, '#34105a', { over: true });
+    a.oval(-2, -2.2, 2.6, 1.7, '#5a1a90', { over: true });
+    a.oval(2.2, -.8, 3.1, 2.8, '#12001c', { flat: true });
+    a.oval(2.2, -.8, 2.6, 2.3, '#ff58ff');
+    a.oval(2.2, -.8, 1.6, 1.5, '#ffd0ff', { flat: true });
+    a.rect(2.5, -2.5, 1, 3.5, '#12001c'); a.dot(1.5, -2, '#ffffff');
+    a.poly([[-1.5, -4.5], [5.5, -2.4], [5.5, -4.8]], '#14022a', { flat: true });      // brow
+    const g = open ? 1.6 : 0;
+    a.poly([[0, 2], [5.5, 1.4], [4.5, 3.8 + g], [1, 4.2 + g]], '#000000', { flat: true });
+    a.poly([[.6, 2], [1.4, 3.6], [2.2, 1.8]], '#f0e8ff', { flat: true }); a.poly([[3.2, 1.7], [4, 3.3], [4.8, 1.5]], '#f0e8ff', { flat: true });
+  });
+}
 function mVoidling(e) {
-  const t = G.time, f = Math.sin(t * 14 + e.snd * 7), tip = f * 5 - 3, gape = e.t <= 0 ? 1.6 : 0;
+  const t = G.time, f = Math.sin(t * 14 + e.snd * 7), pts = [[-1, 3]];
   ctx.translate(0, -5 + Math.sin(t * 5 + e.snd) * .8);
-  for (const s of [-1, 1]) {      // ribbed membrane wings
-    Pg(s < 0 ? '#3a1062' : '#52208a', [[s * 3, -2], [s * 9, -8 + tip * .4], [s * 17, -4 + tip], [s * 14, 1 + tip * .6], [s * 12.5, tip * .35 - 1], [s * 10, 4 + tip * .3], [s * 7.5, .5], [s * 3, 3]]);
-    limb('#b070e8', 1, [[s * 3, -2], [s * 9, -8 + tip * .4], [s * 17, -4 + tip]]);
-    limb('#8a48c8', .6, [[s * 9, -8 + tip * .4], [s * 10, 4 + tip * .3]]);
-    R(s * 9 - .5, -10 + tip * .4, 1, 2, '#f0e8ff');
-  }
-  let ax = -1, ay = 3;
-  for (let i = 1; i < 7; i++) { const bx = -1 - i * 1.5, by = 3 + i * 1.4 + Math.sin(t * 8 - i) * i * .35; limb(i % 2 ? '#4a1880' : '#2a0a4a', 3.4 - i * .4, [[ax, ay], [bx, by]]); ax = bx; ay = by; }
-  E(ax, ay, 1.2, 1.2, '#ff58ff');
-  Pg('#d8ccf0', [[-4, -3], [-7, -10], [-1, -5]]); Pg('#f0e8ff', [[1, -5], [4.5, -11], [4.5, -3]]);
-  E(0, 0, 6.2, 5.6, '#07010d'); E(0, 0, 5.3, 4.7, '#2a0848'); E(-1.5, -1.8, 2.8, 1.8, '#5a1a90');
-  E(2.2, -.8, 2.8, 2.5, '#ff58ff'); E(2.2, -.8, 1.6, 1.5, '#ffd0ff'); R(2.6, -2.6, .9, 3.6, '#12001c');
-  Pg('#14022a', [[-1.5, -4.5], [5.5, -2.4], [5.5, -4.8]]);
-  Pg('#000000', [[0, 2], [5.5, 1.4], [4.5, 3.8 + gape], [1, 4.2 + gape]]);
-  Pg('#f0e8ff', [[.6, 2], [1.4, 3.6], [2.2, 1.8]]); Pg('#f0e8ff', [[3.2, 1.7], [4, 3.3], [4.8, 1.5]]);
+  for (const s of [-1, 1]) CRIT.turn(voidWing(s), s * 3, 0, s * f * .33);
+  for (let i = 1; i < 7; i++) pts.push([-1 - i * 1.5, 3 + i * 1.4 + Math.sin(t * 8 - i) * i * .35]);      // tail
+  for (let i = 1; i < 7; i++) limb('#07010d', 4.3 - i * .4, [pts[i - 1], pts[i]]);
+  for (let i = 1; i < 7; i++) limb(i % 2 ? '#5a2498' : '#34105a', 3.2 - i * .4, [pts[i - 1], pts[i]]);
+  E(pts[6][0], pts[6][1], 1.4, 1.4, '#ff58ff');
+  CRIT.put(voidlingBody(e.t <= 0 ? 1 : 0));
 }
 
 function voidTentacle(m, x, y, ox, oy) {      // grows out, rears back, whips down at t = 1, then drags back
@@ -335,24 +430,78 @@ function glowAt(x, y, r, col) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(80,0,140,0)');
   ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
+// the Void's maw and eye are pixel art painted once for each size they are needed at
+const VOIDART = new Map();
+function voidCore(n) {
+  let c = VOIDART.get('core' + n);
+  if (c) return c;
+  const g = new ARTX.Pix(n, n), mid = (n - 1) / 2, r = mulberry32(911);
+  const bands = ['#000000', '#07010d', '#14022a', '#220540', '#37095c', '#4e1680'];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (x - mid) / (n / 2), dy = (y - mid) / (n / 2), d = Math.hypot(dx, dy);
+    if (d > 1) continue;
+    const arm = Math.sin(Math.atan2(dy, dx) * 5 + d * 12) * .5 + .5;      // five arms spiralling in
+    const v = d < .34 ? 0 : (d - .34) / .6 * 3.4 + arm * 2.2 - .6 + ((x + y) & 1) * .4;
+    let col = bands[clamp(Math.floor(v + .6), 0, 5)];
+    if (d > .955) col = '#07010d';
+    else if (d > .88) col = arm > .55 ? '#9a3ad8' : '#5a1a90';      // lit rim
+    else if (d > .84) col = '#14022a';
+    g.p(x, y, col);
+  }
+  for (let i = 0; i < n * n / 110; i++) {      // stars that fell in
+    const a = r() * 6.283, d = (.4 + r() * .42) * n / 2, x = Math.round(mid + Math.cos(a) * d), y = Math.round(mid + Math.sin(a) * d);
+    g.p(x, y, i % 7 ? (i % 3 ? '#8a40c8' : '#c878ff') : '#ffe0ff');
+  }
+  VOIDART.set('core' + n, c = g.canvas());
+  return c;
+}
+function voidEye(n) {      // opens in the third phase
+  let c = VOIDART.get('eye' + n);
+  if (c) return c;
+  const g = new ARTX.Pix(n, n), mid = (n - 1) / 2, r = mulberry32(47), ray = [];
+  for (let i = 0; i < 48; i++) ray.push(r());
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (x - mid) / (n / 2), dy = (y - mid) / (n / 2), d = Math.hypot(dx, dy);
+    if (d > 1) continue;
+    const a = (Math.atan2(dy, dx) + Math.PI) / 6.2832, streak = ray[Math.floor(a * 48) % 48];
+    let col = d > .9 ? '#07010d' : d > .8 ? '#5a1a90' : d > .6 ? (streak > .55 ? '#ff58ff' : '#c030d8') : d > .42 ? (streak > .7 ? '#ffd0ff' : '#ff7aff') : '#ffd8ff';
+    const slit = Math.abs(dx) / .17 + (dy / .8) ** 2;      // upright pupil
+    if (slit < 1) col = '#05000c'; else if (slit < 1.5 && d < .8) col = '#7a1098';
+    g.p(x, y, col);
+  }
+  const h = Math.max(1, Math.round(n / 12));
+  for (let y = 0; y < h * 2; y++) for (let x = 0; x < h * 2; x++) g.p(Math.round(n * .28) + x, Math.round(n * .24) + y, '#ffffff');      // glint
+  VOIDART.set('eye' + n, c = g.canvas());
+  return c;
+}
 function voidBody(m, x, y) {
   const r = Math.max(2, Math.round(m.w * 8)), n = [0, 8, 14, 20, 28, 36][m.phase], t = G.time;
   const sq = (px, py, s, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(px - s / 2), Math.round(py - s / 2), s, s); };
+  const size = Math.min(256, Math.max(32, 2 ** Math.ceil(Math.log2(r * 4)))), sharp = ctx.imageSmoothingEnabled;
   ctx.save(); ctx.translate(x, y); ctx.scale(T / 16, T / 16);
   glowAt(0, 0, r * 2.3, 'rgba(120,30,200,.55)');
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) for (let k = 0; k < 20; k++) {
     const f = k / 19, a = i / n * 6.283 + t * .12 + Math.sin(t * 2.5 + i * 1.7 - f * 4) * .5 * f, d = r * (.75 + f * (1.1 + (i % 3) * .25));
     const px = Math.cos(a) * d, py = Math.sin(a) * d, s = Math.max(1, Math.round(r * .25 * (1 - f)));
     if (!pass) sq(px, py, s + 2, '#07010d');
-    else { sq(px, py, s, '#2b0a48'); sq(px - s * .2, py - s * .2, Math.ceil(s * .4), '#6a24a8'); if (k % 4 === 2) sq(px, py, Math.ceil(s * .3), '#c060ff'); }
+    else {
+      sq(px, py, s, f < .35 ? '#3c1264' : f < .7 ? '#2c0b4a' : '#200738');
+      sq(px - s * .22, py - s * .22, Math.ceil(s * .42), '#6a24a8');
+      if (s > 3) sq(px - s * .3, py - s * .3, Math.ceil(s * .16), '#c890ff');
+      if (k % 4 === 2) { sq(px + s * .14, py + s * .14, Math.ceil(s * .36), '#c878ff'); if (s > 4) sq(px + s * .14, py + s * .14, Math.ceil(s * .16), '#2a0848'); }      // suckers
+      if (k === 19) sq(px, py, 2, '#ff58ff');
+    }
   }
-  pdisc(0, 0, r + 1, '#07010d'); pdisc(0, 0, r - 1, '#5a1a90'); pdisc(-r * .05, -r * .05, r * .88, '#2a0848'); pdisc(0, 0, r * .7, '#14022a'); pdisc(0, 0, r * .45, '#000000');
+  ctx.imageSmoothingEnabled = 2 * r * T / 16 < size;      // smooth only when the art is being shrunk
+  ctx.save(); ctx.rotate(-t * .2); ctx.drawImage(voidCore(size), -r - 1, -r - 1, 2 * r + 2, 2 * r + 2); ctx.restore();
   for (let j = 0; j < 5; j++) for (let k = 0; k < 20; k++) { const a = j * 1.256 + k * .2 - t * 1.8, d = r * (.46 + k * .023); sq(Math.cos(a) * d, Math.sin(a) * d, Math.max(1, Math.round(r * .08 * (1 - k / 22))), k % 2 ? '#c060ff' : '#8a2ed0'); }
-  if (m.phase >= 3) { pdisc(0, 0, r * .22, '#ff58ff'); pdisc(0, 0, r * .14, '#ffd0ff'); ctx.fillStyle = '#000'; ctx.fillRect(-r * .035, -r * .2, r * .07, r * .4); }
+  if (m.phase >= 3) { const er = r * .26; ctx.drawImage(voidEye(Math.max(16, size >> 2)), -er, -er, er * 2, er * 2); }
+  ctx.imageSmoothingEnabled = sharp;
   for (let i = 0; i < n * 2; i++) { const f = 1 - (t * .35 + i * .137) % 1, a = i * 2.4 + t; sq(Math.cos(a) * r * (.3 + f * 1.6), Math.sin(a) * r * (.3 + f * 1.6), i % 3 ? 1 : 2, '#e8b0ff'); }
   if (m.hurt > 0) pdisc(0, 0, r, 'rgba(255,90,208,.35)');
   ctx.restore();
 }
+
 function drawVoids(ox, oy) {
   for (const m of mobs) {
     if (m.dead) continue;
